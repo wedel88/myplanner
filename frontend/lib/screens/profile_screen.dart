@@ -331,53 +331,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // ==================== 1. AVATAR & HEADER ====================
+                      // In profile_screen.dart (ca. Zeile 350-380)
                       Center(
                         child: Stack(
                           children: [
                             Container(
-                              width: 130,
-                              height: 130,
+                              width: 120,
+                              height: 120,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: Colors.white,
-                                  width: 4,
+                                  color: Colors.blue,
+                                  width: 3,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                                image: DecorationImage(
-                                  fit: BoxFit.cover,
-                                  image:
-                                      userAvatarUrl != null &&
-                                          userAvatarUrl.isNotEmpty
-                                      ? NetworkImage(userAvatarUrl)
-                                            as ImageProvider
-                                      : const AssetImage(
-                                          'assets/default_avatar.png',
-                                        ),
-                                ),
+                                color: Colors
+                                    .grey
+                                    .shade200, // Hintergrundfarbe für das Icon
+                                image:
+                                    (userAvatarUrl != null &&
+                                        userAvatarUrl.isNotEmpty)
+                                    ? DecorationImage(
+                                        fit: BoxFit.cover,
+                                        image: NetworkImage(userAvatarUrl),
+                                      )
+                                    : null, // Wenn kein Bild da ist, bleibt der Hintergrund grau
                               ),
+                              // Wenn kein Bild da ist, zeigen wir das Personen-Icon
+                              child:
+                                  (userAvatarUrl == null ||
+                                      userAvatarUrl.isEmpty)
+                                  ? Icon(
+                                      Icons.person,
+                                      size: 60,
+                                      color: Colors.grey.shade500,
+                                    )
+                                  : null,
                             ),
+                            // Kamera-Icon zum Bearbeiten / Hochladen
                             Positioned(
                               bottom: 0,
                               right: 0,
                               child: InkWell(
                                 onTap: _pickAndCropImage,
-                                borderRadius: BorderRadius.circular(50),
                                 child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: const BoxDecoration(
                                     color: Colors.blue,
                                     shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
                                   ),
                                   child: const Icon(
                                     Icons.camera_alt,

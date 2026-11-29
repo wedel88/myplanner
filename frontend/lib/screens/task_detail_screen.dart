@@ -18,12 +18,14 @@ class TaskDetailScreen extends StatefulWidget {
   final Map<String, dynamic> task;
   final Function() onTaskUpdated;
   final int? projectId;
+  final List<dynamic>? projectUsers;
 
   const TaskDetailScreen({
     super.key,
     required this.task,
     required this.onTaskUpdated,
     this.projectId,
+    this.projectUsers,
   });
 
   @override
@@ -66,7 +68,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     _recurrenceDayOfWeek = _task['recurrence_day_of_week'];
     _recurrenceDayOfMonth = _task['recurrence_day_of_month'];
 
-    _fetchProjectUsers();
+    if (widget.projectUsers != null && widget.projectUsers!.isNotEmpty) {
+      _projectUsers = widget.projectUsers!;
+    } else {
+      // Fallback: Falls die Liste leer ist, laden wir sie doch noch
+      _fetchProjectUsers();
+    }
     _fetchTaskDetails();
   }
 
