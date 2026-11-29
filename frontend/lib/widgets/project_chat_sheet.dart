@@ -92,20 +92,19 @@ class _ChatSheetState extends State<ChatSheet> {
   // Import bleibt gleich: import 'package:file_picker/file_picker.dart';
 
   Future<void> _pickChatFile() async {
-    // 1. withData komplett entfernen!
+    // 1. Neue API: Direkt eine Liste von PlatformFile zurück
     final List<PlatformFile> files = await FilePicker.pickFiles();
 
-    // 2. Prüfen, ob eine Datei ausgewählt wurde
     if (files.isEmpty) return;
 
     final file = files.first;
 
-    // 3. Die Bytes über die neue Methode lesen
-    final bytes = await file.readAsBytes();
+    // 2. Bytes asynchron über die neue Methode lesen
+    final Uint8List? fileBytes = await file.readAsBytes();
 
     setState(() {
       _selectedFile = file;
-      _selectedFileBytes = bytes;
+      _selectedFileBytes = fileBytes;
     });
   }
 
@@ -134,7 +133,7 @@ class _ChatSheetState extends State<ChatSheet> {
         request.files.add(
           http.MultipartFile.fromBytes(
             'file',
-            _selectedFileBytes!,
+            _selectedFileBytes!, // <-- Das ist der asynchron geladene Uint8List
             filename: _selectedFile!.name,
           ),
         );

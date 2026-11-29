@@ -261,51 +261,49 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
   }
 
   Future<void> _uploadProjectFile() async {
-    // 1. NEU: Gibt direkt eine Liste zurück
+    // 1. Neue API: Direkt eine Liste (kein FilePickerResult mehr)
     final List<PlatformFile> files = await FilePicker.pickFiles();
 
-    // 2. Prüfen, ob eine Datei ausgewählt wurde (Liste ist nicht leer)
-    if (files.isNotEmpty) {
-      final file = files.first;
+    if (files.isEmpty) return;
 
-      // 3. NEU: Bytes asynchron über die neue Methode lesen
-      final Uint8List? fileBytes = await file.readAsBytes();
+    final file = files.first;
 
-      if (fileBytes == null) return;
+    // 2. Bytes asynchron lesen
+    final Uint8List? fileBytes = await file.readAsBytes();
+    if (fileBytes == null) return;
 
-      final String fileName = file.name;
-      final projectId = _currentProject['id'];
+    final String fileName = file.name;
+    final projectId = _currentProject['id'];
 
-      try {
-        final headers = await AuthService.getHeaders();
-        headers.remove('Content-Type');
+    try {
+      final headers = await AuthService.getHeaders();
+      headers.remove('Content-Type');
 
-        var request = http.MultipartRequest(
-          'POST',
-          Uri.parse('${widget.apiBaseUrl}/projects/$projectId/attachments'),
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${widget.apiBaseUrl}/projects/$projectId/attachments'),
+      );
+      request.headers.addAll(headers);
+      request.files.add(
+        http.MultipartFile.fromBytes('file', fileBytes, filename: fileName),
+      );
+
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (!mounted) return;
+
+      if (response.statusCode == 201) {
+        await _fetchProjectDetails();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Datei "$fileName" hochgeladen!'),
+            backgroundColor: Colors.green,
+          ),
         );
-        request.headers.addAll(headers);
-        request.files.add(
-          http.MultipartFile.fromBytes('file', fileBytes, filename: fileName),
-        );
-
-        var streamedResponse = await request.send();
-        var response = await http.Response.fromStream(streamedResponse);
-
-        if (!mounted) return;
-
-        if (response.statusCode == 201) {
-          await _fetchProjectDetails();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Datei "$fileName" hochgeladen!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        debugPrint('Upload-Fehler: $e');
       }
+    } catch (e) {
+      debugPrint('Upload-Fehler: $e');
     }
   }
 

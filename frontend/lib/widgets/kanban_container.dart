@@ -68,8 +68,10 @@ class KanbanContainerWidget extends StatelessWidget {
           final tasks = (container['tasks'] as List<dynamic>?) ?? [];
           final newPosition = tasks.length;
 
-          // WICHTIG: Hier wird das Speichern ausgelöst
-          onTaskDropped(task, containerId, newPosition);
+          // NEU: Kleine Verzögerung für Touch-Geräte
+          Future.delayed(const Duration(milliseconds: 100), () {
+            onTaskDropped(task, containerId, newPosition);
+          });
         }
       },
       builder: (context, candidateData, rejectedData) {
@@ -227,10 +229,16 @@ class KanbanContainerWidget extends StatelessWidget {
                             onWillAcceptWithDetails: (details) =>
                                 details.data['id'] != task['id'],
                             onAcceptWithDetails: (details) {
-                              onTaskDropped(
-                                details.data,
-                                containerId,
-                                taskIndex,
+                              // NEU: Verzögerung einbauen
+                              Future.delayed(
+                                const Duration(milliseconds: 100),
+                                () {
+                                  onTaskDropped(
+                                    details.data,
+                                    containerId,
+                                    taskIndex,
+                                  );
+                                },
                               );
                             },
                             builder: (context, candidateData, rejectedData) {
