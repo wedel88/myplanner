@@ -228,48 +228,43 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _uploadAttachment() async {
-    // 1. NEU: Gibt direkt eine Liste zurück (kein FilePickerResult mehr)
     final List<PlatformFile> files = await FilePicker.pickFiles();
 
-    // 2. Prüfen, ob eine Datei ausgewählt wurde
-    if (files.isNotEmpty) {
-      final file = files.first;
+    if (files.isEmpty) return;
 
-      // 3. NEU: Bytes asynchron lesen
-      final Uint8List? fileBytes = await file.readAsBytes();
+    final file = files.first;
+    final Uint8List? fileBytes = await file.readAsBytes();
+    if (fileBytes == null) return;
 
-      if (fileBytes == null) return;
+    final String fileName = file.name;
+    final taskId = _task['id'];
 
-      final String fileName = file.name;
-      final taskId = _task['id'];
+    try {
+      final headers = await AuthService.getHeaders();
+      headers.remove('Content-Type');
 
-      try {
-        final headers = await AuthService.getHeaders();
-        headers.remove('Content-Type');
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$apiBaseUrl/tasks/$taskId/attachments'),
+      );
+      request.headers.addAll(headers);
+      request.files.add(
+        http.MultipartFile.fromBytes('file', fileBytes, filename: fileName),
+      );
 
-        var request = http.MultipartRequest(
-          'POST',
-          Uri.parse('$apiBaseUrl/tasks/$taskId/attachments'),
-        );
-        request.headers.addAll(headers);
-        request.files.add(
-          http.MultipartFile.fromBytes('file', fileBytes, filename: fileName),
-        );
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
 
-        var streamedResponse = await request.send();
-        var response = await http.Response.fromStream(streamedResponse);
-
-        if (response.statusCode == 201) {
-          final newAttachment = jsonDecode(response.body);
-          setState(() {
-            if (_task['attachments'] == null) _task['attachments'] = [];
-            (_task['attachments'] as List).add(newAttachment);
-          });
-          widget.onTaskUpdated();
-        }
-      } catch (e) {
-        debugPrint('Fehler beim Dateiupload: $e');
+      if (response.statusCode == 201) {
+        final newAttachment = jsonDecode(response.body);
+        setState(() {
+          if (_task['attachments'] == null) _task['attachments'] = [];
+          (_task['attachments'] as List).add(newAttachment);
+        });
+        widget.onTaskUpdated();
       }
+    } catch (e) {
+      debugPrint('Fehler beim Dateiupload: $e');
     }
   }
 
