@@ -27,26 +27,42 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
 
-    bool success;
+    Map<String, dynamic> result;
     if (_isRegisterMode) {
-      success = await AuthService.register(name, email, password);
+      result = await AuthService.register(name, email, password);
     } else {
-      success = await AuthService.login(email, password);
+      result = await AuthService.login(email, password);
     }
 
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (success) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const ProjectGridScreen()),
-      );
+    if (result['success'] == true) {
+      if (_isRegisterMode) {
+        // NEU: Nach der Registrierung NICHT zum Home-Screen, sondern zurück zum Login
+        setState(() {
+          _isRegisterMode = false;
+          _passwordController.clear(); // Passwortfeld leeren
+          // _emailController behalten wir, damit der Nutzer es nicht neu tippen muss
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Registrierung erfolgreich! Bitte logge dich jetzt ein.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        // Nach dem Login geht es direkt zum Home-Screen
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const ProjectGridScreen()),
+        );
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Fehler bei der Anmeldung. Bitte prüfe deine Daten.'),
-        ),
+        SnackBar(content: Text(result['message']), backgroundColor: Colors.red),
       );
     }
   }
@@ -116,18 +132,26 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: _passwordController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Passwort',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                     filled: true,
                     fillColor: Colors.white,
+                    // NEU: Das Info-Icon mit Tooltip
+                    suffixIcon: Tooltip(
+                      message:
+                          'Das Passwort muss mindestens 6 Zeichen lang sein.',
+                      triggerMode: TooltipTriggerMode.tap, // Für Handy (Finger)
+                      child: const Icon(
+                        Icons.info_outline,
+                        color: Colors.grey,
+                        size: 20,
+                      ),
+                    ),
                   ),
                   obscureText: true,
                   textInputAction: TextInputAction.done,
-                  onSubmitted: (value) {
-                    // 👉 Löst den Login/Registrierung aus, wenn man Enter drückt
-                    _submit();
-                  },
+                  onSubmitted: (value) => _submit(),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(

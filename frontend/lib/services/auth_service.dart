@@ -21,26 +21,45 @@ class AuthService {
     await prefs.remove('auth_token');
   }
 
-  static Future<bool> login(String email, String password) async {
-    final url = Uri.parse('$apiBaseUrl/login');
+  static Future<Map<String, dynamic>> login(
+    String email,
+    String password,
+  ) async {
     try {
       final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'}, // <-- Kein Token hier!
+        Uri.parse('$apiBaseUrl/login'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
         body: jsonEncode({'email': email, 'password': password}),
       );
 
+      final data = jsonDecode(response.body);
+
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        await saveToken(data['access_token']);
+        // Token speichern
         final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('auth_token', data['access_token']);
         await prefs.setInt('user_id', data['user']['id']);
-        return true;
+
+        return {'success': true, 'message': 'Login erfolgreich'};
+      } else {
+        // Fehler vom Backend auslesen
+        String errorMessage = 'Anmeldung fehlgeschlagen.';
+        if (data['errors'] != null) {
+          final errors = data['errors'] as Map<String, dynamic>;
+          if (errors.isNotEmpty) {
+            errorMessage = errors.values.first[0];
+          }
+        } else if (data['message'] != null) {
+          errorMessage = data['message'];
+        }
+        return {'success': false, 'message': errorMessage};
       }
     } catch (e) {
-      print('Login Fehler: $e');
+      return {'success': false, 'message': 'Netzwerkfehler: $e'};
     }
-    return false;
   }
 
   static Future<void> logout() async {
@@ -81,34 +100,49 @@ class AuthService {
     return prefs.getInt('user_id');
   }
 
-  static Future<bool> register(
+  static Future<Map<String, dynamic>> register(
     String name,
     String email,
     String password,
   ) async {
-    final url = Uri.parse('$apiBaseUrl/register');
     try {
       final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse('$apiBaseUrl/register'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
         body: jsonEncode({
           'name': name,
           'email': email,
           'password': password,
-          'password_confirmation': password,
+          'password_confirmation':
+              password, // <-- Wichtig für Laravel 'confirmed'
         }),
       );
 
-      if (response.statusCode == 201) {
-        final data = jsonDecode(response.body);
-        await saveToken(data['access_token']);
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setInt('user_id', data['user']['id']);
-        return true;
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        // Erfolg: Token speichern etc.
+        return {'success': true, 'message': 'Registrierung erfolgreich'};
+      } else {
+        // Fehler: Laravel gibt "errors" zurück
+        String errorMessage = 'Ein Fehler ist aufgetreten.';
+        if (data['errors'] != null) {
+          // Nimm die erste Fehlermeldung aus dem errors-Objekt
+          final errors = data['errors'] as Map<String, dynamic>;
+          if (errors.isNotEmpty) {
+            errorMessage =
+                errors.values.first[0]; // z.B. "Das Passwort ist zu kurz."
+          }
+        } else if (data['message'] != null) {
+          errorMessage = data['message'];
+        }
+        return {'success': false, 'message': errorMessage};
       }
     } catch (e) {
-      print('Registrierungs Fehler: $e');
+      return {'success': false, 'message': 'Netzwerkfehler: $e'};
     }
-    return false;
   }
 }

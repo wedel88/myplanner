@@ -215,18 +215,25 @@ class ProjectController extends Controller
     }
     public function users(Project $project)
     {
-        // Hole alle eingeladenen Mitglieder
-        $users = $project->users;
+        $assignableUsers = collect();
 
-        // Füge den Projekt-Ersteller (Owner) hinzu, falls vorhanden und noch nicht in der Liste
+        // 1. Den Ersteller des Projekts hinzufügen
         if ($project->user_id) {
             $owner = \App\Models\User::find($project->user_id);
-            if ($owner && !$users->contains('id', $owner->id)) {
-                $users->push($owner);
-            }
+            if ($owner)
+                $assignableUsers->push($owner);
         }
 
-        return response()->json($users);
+        // 2. Wenn das Projekt einer Gruppe gehört, alle Gruppenmitglieder hinzufügen
+        if ($project->group_id) {
+            $groupUsers = $project->group->users; // Beziehung aus dem Group-Model
+            $assignableUsers = $assignableUsers->merge($groupUsers);
+        }
+
+        // 3. Duplikate entfernen (falls der Ersteller auch in der Gruppe ist)
+        $assignableUsers = $assignableUsers->unique('id')->values();
+
+        return response()->json($assignableUsers);
     }
     public function projectUsers(Project $project)
     {

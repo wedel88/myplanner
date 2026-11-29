@@ -31,11 +31,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   bool _isReorderMode = false;
   bool _hideCompletedTasks = false;
   String errorMessage = '';
+  List<dynamic> _projectUsers = []; // NEU
 
   @override
   void initState() {
     super.initState();
     fetchBoardData(showLoader: true);
+    _fetchProjectUsers(); //
   }
 
   Future<void> fetchBoardData({bool showLoader = false}) async {
@@ -701,6 +703,21 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     ).then((_) => titleController.dispose());
   }
 
+  Future<void> _fetchProjectUsers() async {
+    final headers = await AuthService.getHeaders();
+    final url = Uri.parse('$apiBaseUrl/projects/${widget.projectId}/users');
+    try {
+      final response = await http.get(url, headers: headers);
+      if (mounted && response.statusCode == 200) {
+        setState(() {
+          _projectUsers = jsonDecode(response.body);
+        });
+      }
+    } catch (e) {
+      debugPrint('Fehler beim Laden der Projekt-User: $e');
+    }
+  }
+
   Future<void> _createSubtask(int taskId, String title) async {
     final url = Uri.parse('$apiBaseUrl/subtasks');
     final headers = await AuthService.getHeaders();
@@ -1318,6 +1335,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               builder: (_) => TaskDetailScreen(
                 task: taskData,
                 projectId: widget.projectId,
+                projectUsers: _projectUsers, // <-- NEU: Übergebe die User
                 onTaskUpdated: () => fetchBoardData(showLoader: false),
               ),
             ),
