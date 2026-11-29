@@ -11,17 +11,24 @@ use Illuminate\Support\Facades\Auth;
 class TaskController extends Controller
 {
     // Hilfsmethode: Prüft, ob der User Zugriff auf das Projekt der Task hat
-    private function hasProjectAccess($projectId)
+        private function hasProjectAccess($projectId)
     {
         $user = Auth::user();
-        if (!$user)
-            return false;
+        if (!$user) return false;
 
         return \App\Models\Project::where('id', $projectId)
             ->where(function ($query) use ($user) {
+                // 1. Ist der User der Ersteller des Projekts?
                 $query->where('user_id', $user->id)
+                    // 2. Ist der User direkt im Projekt?
                     ->orWhereHas('users', function ($q) use ($user) {
                         $q->where('users.id', $user->id);
+                    })
+                    // 3. NEU: Ist der User Mitglied der Gruppe, zu der das Projekt gehört?
+                    ->orWhereHas('group', function ($q) use ($user) {
+                        $q->whereHas('users', function ($subQuery) use ($user) {
+                            $subQuery->where('users.id', $user->id);
+                        });
                     });
             })->exists();
     }
