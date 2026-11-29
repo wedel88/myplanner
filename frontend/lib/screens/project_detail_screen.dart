@@ -105,7 +105,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   const SizedBox(height: 16),
                   // NEU: Force Status Dropdown
                   DropdownButtonFormField<String>(
-                    value: selectedForceStatus,
+                    initialValue: selectedForceStatus,
                     decoration: const InputDecoration(
                       labelText: 'Status erzwingen (optional)',
                     ),
@@ -211,7 +211,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    value: selectedForceStatus,
+                    initialValue: selectedForceStatus,
                     decoration: const InputDecoration(
                       labelText: 'Status erzwingen (Kanban-Mode)',
                     ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
@@ -260,13 +261,19 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
   }
 
   Future<void> _uploadProjectFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      withData: true,
-    );
+    // 1. NEU: Gibt direkt eine Liste zurück
+    final List<PlatformFile> files = await FilePicker.pickFiles();
 
-    if (result != null && result.files.single.bytes != null) {
-      Uint8List fileBytes = result.files.single.bytes!;
-      String fileName = result.files.single.name;
+    // 2. Prüfen, ob eine Datei ausgewählt wurde (Liste ist nicht leer)
+    if (files.isNotEmpty) {
+      final file = files.first;
+
+      // 3. NEU: Bytes asynchron über die neue Methode lesen
+      final Uint8List? fileBytes = await file.readAsBytes();
+
+      if (fileBytes == null) return;
+
+      final String fileName = file.name;
       final projectId = _currentProject['id'];
 
       try {

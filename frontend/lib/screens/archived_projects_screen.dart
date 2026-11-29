@@ -19,7 +19,7 @@ class ArchivedProjectsScreen extends StatefulWidget {
 class _ArchivedProjectsScreenState extends State<ArchivedProjectsScreen> {
   List<dynamic> _archivedProjects = [];
   bool _isLoading = true;
-  final String baseUrl = '$apiBaseUrl';
+  final String baseUrl = apiBaseUrl;
 
   @override
   void initState() {

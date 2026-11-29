@@ -55,11 +55,20 @@ class KanbanContainerWidget extends StatelessWidget {
 
     return DragTarget<Map<String, dynamic>>(
       key: ValueKey('container_$containerId'),
+      hitTestBehavior: HitTestBehavior.opaque,
+      onWillAcceptWithDetails: (details) {
+        // Immer akzeptieren, wenn es eine Task ist
+        return details.data['id'] != null;
+      },
       onAcceptWithDetails: (details) {
         final task = details.data;
         final taskId = int.tryParse(task['id']?.toString() ?? '') ?? 0;
+
         if (taskId > 0 && containerId > 0) {
+          final tasks = (container['tasks'] as List<dynamic>?) ?? [];
           final newPosition = tasks.length;
+
+          // WICHTIG: Hier wird das Speichern ausgelöst
           onTaskDropped(task, containerId, newPosition);
         }
       },
@@ -214,6 +223,7 @@ class KanbanContainerWidget extends StatelessWidget {
                           if (isReorderMode) return taskCard;
 
                           return DragTarget<Map<String, dynamic>>(
+                            hitTestBehavior: HitTestBehavior.opaque,
                             onWillAcceptWithDetails: (details) =>
                                 details.data['id'] != task['id'],
                             onAcceptWithDetails: (details) {

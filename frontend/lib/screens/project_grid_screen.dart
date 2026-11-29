@@ -23,9 +23,9 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
   List<dynamic> _groups =
       []; // Wird für den "Gruppe zuweisen" Dialog im Projekt benötigt
   bool _isLoading = true;
-  bool _showArchived = false; // Steuert, ob archivierte Projekte geladen werden
+  final bool _showArchived = false; // Steuert, ob archivierte Projekte geladen werden
 
-  final String baseUrl = '$apiBaseUrl';
+  final String baseUrl = apiBaseUrl;
 
   @override
   void initState() {
@@ -357,7 +357,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
 
                     // Gruppen-Dropdown
                     DropdownButtonFormField<String?>(
-                      value: selectedGroupId,
+                      initialValue: selectedGroupId,
                       decoration: InputDecoration(
                         labelText: 'Gruppe (optional)',
                         filled: true,
@@ -396,7 +396,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                         style: TextStyle(fontSize: 11),
                       ),
                       value: isTemplate,
-                      activeColor: Colors.purple,
+                      activeThumbColor: Colors.purple,
                       onChanged: (val) {
                         setStateDialog(() => isTemplate = val);
                       },

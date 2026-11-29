@@ -9,8 +9,7 @@ import '../widgets/app_navigation_bar.dart';
 class GroupManagementScreen extends StatefulWidget {
   final String apiBaseUrl;
 
-  const GroupManagementScreen({Key? key, required this.apiBaseUrl})
-    : super(key: key);
+  const GroupManagementScreen({super.key, required this.apiBaseUrl});
 
   @override
   State<GroupManagementScreen> createState() => _GroupManagementScreenState();
@@ -542,7 +541,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<int>(
-                              value: _selectedGroup?['id'],
+                              initialValue: _selectedGroup?['id'],
                               decoration: InputDecoration(
                                 labelText: 'Aktive Gruppe wählen',
                                 filled: true,
@@ -854,10 +853,10 @@ class InviteMemberDialog extends StatefulWidget {
   final String apiBaseUrl;
 
   const InviteMemberDialog({
-    Key? key,
+    super.key,
     required this.groupId,
     required this.apiBaseUrl,
-  }) : super(key: key);
+  });
 
   @override
   State<InviteMemberDialog> createState() => _InviteMemberDialogState();
@@ -951,7 +950,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: _selectedRole,
+            initialValue: _selectedRole,
             decoration: InputDecoration(
               labelText: 'Rolle in der Gruppe',
               filled: true,
