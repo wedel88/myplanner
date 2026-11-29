@@ -86,7 +86,7 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) =>
-                        const GroupManagementScreen(apiBaseUrl: '$apiBaseUrl'),
+                        const GroupManagementScreen(apiBaseUrl: apiBaseUrl),
                   ),
                 ),
               ),
@@ -124,7 +124,7 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
           ),
 
         // Zusätzliche Actions, die von den Screens übergeben werden (z.B. Projekt-Info)
-        if (actions != null) ...actions!,
+        ...?actions,
 
         const SizedBox(width: 8), // Abstand zum rechten Rand
       ],

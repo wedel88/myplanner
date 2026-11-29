@@ -228,12 +228,19 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _uploadAttachment() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      withData: true,
-    );
-    if (result != null && result.files.single.bytes != null) {
-      Uint8List fileBytes = result.files.single.bytes!;
-      String fileName = result.files.single.name;
+    // 1. NEU: Gibt direkt eine Liste zurück (kein FilePickerResult mehr)
+    final List<PlatformFile> files = await FilePicker.pickFiles();
+
+    // 2. Prüfen, ob eine Datei ausgewählt wurde
+    if (files.isNotEmpty) {
+      final file = files.first;
+
+      // 3. NEU: Bytes asynchron lesen
+      final Uint8List? fileBytes = await file.readAsBytes();
+
+      if (fileBytes == null) return;
+
+      final String fileName = file.name;
       final taskId = _task['id'];
 
       try {
@@ -819,8 +826,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                                                 subtask['id'].toString(),
                                               ) ??
                                               0;
-                                          if (subId > 0)
+                                          if (subId > 0) {
                                             await _toggleSubtask(subId, !val);
+                                          }
                                         }
                                       },
                                     ),

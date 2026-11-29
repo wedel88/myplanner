@@ -42,8 +42,9 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   }
 
   Future<void> _fetchDashboardData() async {
-    if (mounted)
+    if (mounted) {
       setState(() => _isLoading = true); // Prüfen vor dem ersten setState
+    }
 
     try {
       final headers = await AuthService.getHeaders();
@@ -165,7 +166,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   }) {
     return Expanded(
       child: DropdownButtonFormField<int?>(
-        value: value,
+        initialValue: value,
         decoration: InputDecoration(
           labelText: label,
           filled: true,
@@ -629,7 +630,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Bis: ${dateLabel}', // Da wir nach dem relevantesten Datum gruppiert haben
+                          'Bis: $dateLabel', // Da wir nach dem relevantesten Datum gruppiert haben
                           style: TextStyle(
                             fontSize: 11,
                             color: isOverdue
@@ -706,7 +707,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                                 ),
                                 Switch(
                                   value: _showOnlyMyTasks,
-                                  activeColor: Colors.blue,
+                                  activeThumbColor: Colors.blue,
                                   onChanged: (val) =>
                                       setState(() => _showOnlyMyTasks = val),
                                 ),

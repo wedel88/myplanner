@@ -89,16 +89,24 @@ class _ChatSheetState extends State<ChatSheet> {
     }
   }
 
+  // Import bleibt gleich: import 'package:file_picker/file_picker.dart';
+
   Future<void> _pickChatFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      withData: true,
-    );
-    if (result != null && result.files.single.bytes != null) {
-      setState(() {
-        _selectedFile = result.files.single;
-        _selectedFileBytes = result.files.single.bytes;
-      });
-    }
+    // 1. withData komplett entfernen!
+    final List<PlatformFile> files = await FilePicker.pickFiles();
+
+    // 2. Prüfen, ob eine Datei ausgewählt wurde
+    if (files.isEmpty) return;
+
+    final file = files.first;
+
+    // 3. Die Bytes über die neue Methode lesen
+    final bytes = await file.readAsBytes();
+
+    setState(() {
+      _selectedFile = file;
+      _selectedFileBytes = bytes;
+    });
   }
 
   Future<void> _sendComment() async {
