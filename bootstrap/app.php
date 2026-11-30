@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Für API-Anfragen soll Laravel nicht versuchen, zum Login umzuleiten
         $middleware->redirectGuestsTo(fn() => null);
+        $middleware->trustProxies(at: '*');
+
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -9,79 +9,70 @@ use Carbon\Carbon;
 class GenerateRecurringTasks extends Command
 {
     protected $signature = 'tasks:generate-recurring';
-    protected $description = 'Erstellt täglich die fälligen wiederkehrenden Aufgaben (holt Verpasstes nach)';
+    protected $description = 'Generiert wiederkehrende Aufgaben strikt in der Ursprungsspalte des allerersten Originals';
 
     public function handle()
     {
         $count = 0;
         $today = Carbon::today();
 
-        // 1. Alle "Original"-Aufgaben holen
+        // 1. Hole NUR das echte Original (recurrence_parent_id ist NULL)
         $recurringTasks = Task::where('recurrence', '!=', 'none')
-            ->whereNotNull('due_at')
             ->whereNull('recurrence_parent_id')
             ->get();
 
-        foreach ($recurringTasks as $task) {
-            // Das ENDDATUM der Serie (bleibt immer gleich)
-            $endDate = Carbon::parse($task->due_at);
+        foreach ($recurringTasks as $originalTask) {
+            $startDate = Carbon::parse($originalTask->created_at)->startOfDay();
+            $endDate = $originalTask->due_at ? Carbon::parse($originalTask->due_at)->endOfDay() : $today->copy();
 
-            // Der STARTPUNKT ist der Tag, an dem die Aufgabe erstellt wurde
-            $startDate = Carbon::parse($task->created_at)->startOfDay();
-
-            // Das AKTUELLE Datum, für das wir prüfen
             $currentDate = $startDate->copy();
+            $upperLimit = $today->lessThanOrEqualTo($endDate) ? $today->copy() : $endDate->copy();
 
-            // Schleife: Vom Startdatum bis HEUTE (oder bis zum Enddatum)
-            while ($currentDate->lessThanOrEqualTo($today) && $currentDate->lessThanOrEqualTo($endDate)) {
-                
-                // Prüfen, ob für DIESEN Tag schon eine Kopie existiert
-                $existingCopy = Task::where('recurrence_parent_id', $task->id)
-                                    ->whereDate('planned_start_at', $currentDate->toDateString())
-                                    ->exists();
+            while ($currentDate->lessThanOrEqualTo($upperLimit)) {
 
-                if (!$existingCopy) {
-                    // Neue Kopie erstellen
-                    Task::create([
-                        'container_id' => $task->container_id,
-                        'title' => $task->title,
-                        'description' => $task->description,
-                        'status' => 'open',
-                        'assigned_user_id' => $task->assigned_user_id,
-                        
-                        // DAS SIND DIE WICHTIGEN ÄNDERUNGEN:
-                        'planned_start_at' => $currentDate->copy(), // Start am jeweiligen Tag
-                        'planned_end_at' => $currentDate->copy(),   // Ende am jeweiligen Tag
-                        'due_at' => $endDate->copy(),               // DEADLINE BLEIBT DAS ENDDATUM!
-                        
-                        'position' => $task->position,
-                        'recurrence' => $task->recurrence,
-                        'recurrence_parent_id' => $task->id,
-                        'recurrence_day_of_week' => $task->recurrence_day_of_week,
-                        'recurrence_day_of_month' => $task->recurrence_day_of_month,
-                    ]);
-                    $count++;
+                // Wochentag / Monatstag prüfen
+                $matchesDay = true;
+
+                if ($originalTask->recurrence === 'weekly' && $originalTask->recurrence_day_of_week !== null) {
+                    $matchesDay = ((int) $currentDate->dayOfWeekIso === (int) $originalTask->recurrence_day_of_week);
+                } elseif ($originalTask->recurrence === 'monthly' && $originalTask->recurrence_day_of_month !== null) {
+                    $matchesDay = ((int) $currentDate->day === (int) $originalTask->recurrence_day_of_month);
                 }
 
-                // Berechne das NÄCHSTE Datum (je nach Wiederholung)
-                if ($task->recurrence === 'daily') {
-                    $currentDate->addDay();
-                } elseif ($task->recurrence === 'weekly') {
-                    if ($task->recurrence_day_of_week) {
-                        $currentDate = $currentDate->copy()->next((int)$task->recurrence_day_of_week);
-                    } else {
-                        $currentDate->addWeek();
-                    }
-                } elseif ($task->recurrence === 'monthly') {
-                    if ($task->recurrence_day_of_month) {
-                        $currentDate = $currentDate->copy()->addMonth()->setDay((int)$task->recurrence_day_of_month);
-                    } else {
-                        $currentDate->addMonth();
+                if ($matchesDay) {
+                    // Prüfen, ob für diesen Tag bereits eine Kopie existiert
+                    $existingCopy = Task::where('recurrence_parent_id', $originalTask->id)
+                        ->whereDate('planned_start_at', $currentDate->toDateString())
+                        ->exists();
+
+                    if (!$existingCopy && $currentDate->greaterThanOrEqualTo($startDate)) {
+
+                        Task::create([
+                            'container_id' => $originalTask->original_container_id ?? $originalTask->container_id,
+                            'title' => $originalTask->title,
+                            'description' => $originalTask->description,
+                            'status' => 'open', // Neue Instanz startet frisch
+                            'assigned_user_id' => $originalTask->assigned_user_id,
+
+                            'planned_start_at' => $currentDate->copy(),
+                            'planned_end_at' => $currentDate->copy(),
+                            'due_at' => $originalTask->due_at ? Carbon::parse($originalTask->due_at) : null,
+
+                            'position' => $originalTask->position,
+                            'recurrence' => $originalTask->recurrence,
+                            'recurrence_parent_id' => $originalTask->id, // Zeigt immer auf das Original
+                            'recurrence_day_of_week' => $originalTask->recurrence_day_of_week,
+                            'recurrence_day_of_month' => $originalTask->recurrence_day_of_month,
+                        ]);
+
+                        $count++;
                     }
                 }
+
+                $currentDate->addDay();
             }
         }
 
-        $this->info("$count wiederkehrende Aufgaben wurden bis heute erstellt.");
+        $this->info("$count neue wiederkehrende Aufgaben wurden erstellt.");
     }
 }
