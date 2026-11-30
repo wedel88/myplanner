@@ -12,10 +12,11 @@ class Task extends Model
 
     protected $fillable = [
         'container_id',
+        'original_container_id', // <-- Hinzugefügt
         'title',
         'description',
         'status',
-        'is_ready', // <-- NEU HINZUFÜGEN
+        'is_ready',
         'assigned_user_id',
         'planned_start_at',
         'planned_end_at',
@@ -26,33 +27,55 @@ class Task extends Model
         'recurrence_day_of_week',
         'recurrence_day_of_month',
     ];
+
     protected $casts = [
         'due_at' => 'datetime',
         'planned_start_at' => 'datetime',
         'planned_end_at' => 'datetime',
     ];
 
-    // Ein Task gehört zu einem Container
+    protected static function booted()
+    {
+        static::creating(function ($task) {
+            // Wenn keine original_container_id übergeben wurde, nimm die aktuelle container_id als festen Ursprung
+            if (empty($task->original_container_id)) {
+                $task->original_container_id = $task->container_id;
+            }
+        });
+    }
+
+    // Beziehungen
     public function container()
     {
         return $this->belongsTo(Container::class);
     }
+    
+    // Ursprünglicher Container, falls benötigt
+    public function originalContainer()
+    {
+        return $this->belongsTo(Container::class, 'original_container_id');
+    }
+
     public function subtasks()
     {
         return $this->hasMany(Subtask::class);
     }
+
     public function comments()
     {
         return $this->morphMany(Comment::class, 'commentable');
     }
+
     public function assignedUser()
     {
         return $this->belongsTo(User::class, 'assigned_user_id');
     }
+
     public function attachments()
     {
         return $this->hasMany(Attachment::class);
     }
+
     public function project()
     {
         return $this->belongsTo(Project::class);
