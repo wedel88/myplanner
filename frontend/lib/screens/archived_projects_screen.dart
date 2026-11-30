@@ -50,20 +50,6 @@ class _ArchivedProjectsScreenState extends State<ArchivedProjectsScreen> {
     }
   }
 
-  Future<void> _restoreProject(int id) async {
-    // Optional: Methode zum Wiederherstellen (is_archived = false)
-    final headers = await AuthService.getHeaders();
-    try {
-      await http.post(
-        Uri.parse('$baseUrl/projects/$id/restore'),
-        headers: headers,
-      );
-      _fetchArchivedProjects();
-    } catch (e) {
-      debugPrint('Fehler beim Wiederherstellen: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

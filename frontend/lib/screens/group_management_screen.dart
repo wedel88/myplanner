@@ -53,6 +53,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         headers: headers,
       );
 
+      if (!mounted) return; // <--- Hinzugefügt
+
       if (response.statusCode == 200) {
         final List<dynamic> groups = jsonDecode(response.body);
         setState(() {
@@ -71,6 +73,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _error = 'Netzwerkfehler: $e';
@@ -87,9 +90,13 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         headers: headers,
       );
 
+      if (!mounted) return; // <--- Hinzugefügt
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final int? me = await AuthService.getCurrentUserId();
+
+        if (!mounted) return; // <--- Hinzugefügt nach weiterem await
 
         // Rolle des aktuellen Users ermitteln
         String? myRole;
@@ -111,6 +118,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       }
     } catch (e) {
       debugPrint('Fehler beim Laden der Gruppendetails: $e');
+      if (!mounted) return; // <--- Hinzugefügt
       setState(() => _isLoading = false);
     }
   }
@@ -133,6 +141,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       'Möchtest du die Rolle von $userName wirklich zu "${roleNames[newRole]}" ändern?',
     );
 
+    if (!mounted) return; // <--- Hinzugefügt
+
     if (!confirmed) {
       _fetchGroupDetails(_selectedGroup!['id']); // UI zurücksetzen
       return;
@@ -147,6 +157,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         headers: headers,
         body: jsonEncode({'role': newRole}),
       );
+
+      if (!mounted) return; // <--- Hinzugefügt
 
       if (response.statusCode == 200) {
         _fetchGroupDetails(groupId);
@@ -170,6 +182,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       'Möchtest du $userName wirklich aus dieser Gruppe entfernen?',
     );
 
+    if (!mounted) return; // <--- Hinzugefügt
     if (!confirmed) return;
 
     try {
@@ -180,6 +193,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         Uri.parse('${widget.apiBaseUrl}/groups/$groupId/members/$userId'),
         headers: headers,
       );
+
+      if (!mounted) return; // <--- Hinzugefügt
 
       if (response.statusCode == 200) {
         _fetchGroupDetails(groupId);
@@ -210,6 +225,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         Uri.parse('${widget.apiBaseUrl}/groups/available-projects'),
         headers: headers,
       );
+
+      if (!mounted) return; // <--- Hinzugefügt
+
       if (response.statusCode == 200) {
         availableProjects = jsonDecode(response.body);
       }
@@ -290,6 +308,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         headers: headers,
         body: jsonEncode({'project_id': projectId}),
       );
+
+      if (!mounted) return; // <--- Hinzugefügt
+
       if (response.statusCode == 200) {
         _fetchGroupDetails(_selectedGroup!['id']);
         if (mounted) {
@@ -323,6 +344,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       'Projekt entfernen',
       'Möchtest du "$projectName" wirklich aus dieser Gruppe entfernen?\n(Das Projekt selbst wird nicht gelöscht, nur die Zuordnung zur Gruppe aufgehoben).',
     );
+
+    if (!mounted) return; // <--- Hinzugefügt
     if (!confirmed) return;
 
     try {
@@ -333,6 +356,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         ),
         headers: headers,
       );
+
+      if (!mounted) return; // <--- Hinzugefügt
+
       if (response.statusCode == 200) {
         _fetchGroupDetails(_selectedGroup!['id']);
         if (mounted) {
@@ -414,6 +440,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                   }),
                 );
 
+                if (!mounted) return; // <--- Hinzugefügt
+
                 if (response.statusCode == 201) {
                   _fetchMyGroups();
                   if (mounted) {
@@ -446,6 +474,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
         apiBaseUrl: widget.apiBaseUrl,
       ),
     );
+
+    if (!mounted) return; // <--- Hinzugefügt
 
     if (result == true) {
       _fetchGroupDetails(_selectedGroup!['id']);
@@ -494,7 +524,6 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
   }
 
   // ==================== UI BUILD ====================
-
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
@@ -887,7 +916,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
         body: jsonEncode({'email': email, 'role': _selectedRole}),
       );
 
-      if (!mounted) return;
+      if (!mounted) return; // <--- Hinzugefügt nach der HTTP-Anfrage
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         Navigator.of(context).pop(true);
