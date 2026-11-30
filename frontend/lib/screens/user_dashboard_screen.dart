@@ -269,13 +269,19 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
 
   // ==================== POPUP: ERLEDIGT (LINIEN-DIAGRAMM) ====================
   void _showCompletedLineChart() {
-    String timeRange = '7_days';
+    String timeRange = 'today';
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setStateDialog) {
           final chartData = _calculateChartData(timeRange);
+
+          // Beschriftungs-Abstand je Ansicht
+          final double labelInterval = switch (timeRange) {
+            'month' => 5,
+            _ => 1,
+          };
 
           return AlertDialog(
             shape: RoundedRectangleBorder(
@@ -292,6 +298,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                 children: [
                   SegmentedButton<String>(
                     segments: const [
+                      ButtonSegment(value: 'yesterday', label: Text('Gestern')),
                       ButtonSegment(value: 'today', label: Text('Heute')),
                       ButtonSegment(value: '7_days', label: Text('7 Tage')),
                       ButtonSegment(value: 'month', label: Text('Monat')),
@@ -314,13 +321,20 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                             sideTitles: SideTitles(
                               showTitles: true,
                               reservedSize: 28,
-                              getTitlesWidget: (value, meta) => Text(
-                                value.toInt().toString(),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.grey,
-                                ),
-                              ),
+                              interval: 1,
+                              getTitlesWidget: (value, meta) {
+                                // nur ganze Zahlen anzeigen
+                                if (value != value.roundToDouble()) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Text(
+                                  value.toInt().toString(),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           topTitles: const AxisTitles(
@@ -333,7 +347,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                             sideTitles: SideTitles(
                               showTitles: true,
                               reservedSize: 32,
-                              interval: timeRange == 'month' ? 5 : 1,
+                              interval: labelInterval,
                               getTitlesWidget: (value, meta) {
                                 int idx = value.toInt();
                                 if (idx >= 0 && idx < chartData.length) {
@@ -354,13 +368,13 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                           show: true,
                           border: Border.all(color: Colors.grey.shade300),
                         ),
+                        minY: 0,
                         lineBarsData: [
                           LineChartBarData(
                             spots: chartData.asMap().entries.map((entry) {
-                              int index = entry.key;
-                              var item = entry.value;
-                              double value = (item['value'] ?? 0).toDouble();
-                              return FlSpot(index.toDouble(), value);
+                              double value = (entry.value['value'] ?? 0)
+                                  .toDouble();
+                              return FlSpot(entry.key.toDouble(), value);
                             }).toList(),
                             isCurved: true,
                             color: Colors.green,
@@ -396,56 +410,53 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
     final completedTasks = _filteredTasks
         .where((t) => t['status'] == 'completed')
         .toList();
-    List<Map<String, dynamic>> result = [];
 
-    if (range == 'yesterday') {
-      final yesterday = now.subtract(const Duration(days: 1));
-      int count = completedTasks.where((t) {
-        if (t['updated_at'] == null) return false;
-        final date = DateTime.parse(t['updated_at']);
-        return date.year == yesterday.year &&
-            date.month == yesterday.month &&
-            date.day == yesterday.day;
-      }).length;
-      result.add({'label': 'Gestern', 'value': count});
-    } else if (range == 'today') {
-      for (int i = 0; i < 24; i++) {
-        int count = completedTasks.where((t) {
-          if (t['updated_at'] == null) return false;
-          final date = DateTime.parse(t['updated_at']);
-          return date.year == now.year &&
-              date.month == now.month &&
-              date.day == now.day &&
-              date.hour == i;
-        }).length;
-        result.add({'label': i % 4 == 0 ? '$i:00' : '', 'value': count});
-      }
-    } else if (range == '7_days') {
-      for (int i = 6; i >= 0; i--) {
-        final date = now.subtract(Duration(days: i));
-        int count = completedTasks.where((t) {
-          if (t['updated_at'] == null) return false;
-          final d = DateTime.parse(t['updated_at']);
-          return d.year == date.year &&
-              d.month == date.month &&
-              d.day == date.day;
-        }).length;
-        result.add({'label': '${date.day}.${date.month}.', 'value': count});
-      }
-    } else if (range == 'month') {
-      for (int i = 4; i >= 0; i--) {
-        final start = now.subtract(Duration(days: (i * 6) + 5));
-        final end = now.subtract(Duration(days: i * 6));
-        int count = completedTasks.where((t) {
-          if (t['updated_at'] == null) return false;
-          final d = DateTime.parse(t['updated_at']);
-          return d.isAfter(start) &&
-              d.isBefore(end.add(const Duration(days: 1)));
-        }).length;
-        result.add({'label': '${start.day}.${start.month}.', 'value': count});
-      }
+    // Erledigt-Zeitpunkt in lokaler Zeit (sonst stimmen Stunden/Tage bei UTC nicht)
+    DateTime? completedAt(dynamic t) {
+      final raw = t['updated_at'];
+      return raw == null ? null : DateTime.parse(raw).toLocal();
     }
-    return result;
+
+    bool sameDay(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+
+    // Stunden-Verlauf (0-23 Uhr) für einen Tag
+    List<Map<String, dynamic>> hourly(DateTime day) {
+      final hours = List<int>.filled(24, 0);
+      for (final t in completedTasks) {
+        final d = completedAt(t);
+        if (d != null && sameDay(d, day)) hours[d.hour]++;
+      }
+      return List.generate(
+        24,
+        (i) => {'label': i % 4 == 0 ? '$i:00' : '', 'value': hours[i]},
+      );
+    }
+
+    // Tages-Verlauf: daysBack Tage zurück bis heute
+    List<Map<String, dynamic>> daily(int daysBack) {
+      return List.generate(daysBack + 1, (i) {
+        final day = DateTime(now.year, now.month, now.day - (daysBack - i));
+        final count = completedTasks.where((t) {
+          final d = completedAt(t);
+          return d != null && sameDay(d, day);
+        }).length;
+        return {'label': '${day.day}.${day.month}.', 'value': count};
+      });
+    }
+
+    switch (range) {
+      case 'yesterday':
+        return hourly(DateTime(now.year, now.month, now.day - 1));
+      case 'today':
+        return hourly(DateTime(now.year, now.month, now.day));
+      case '7_days':
+        return daily(6);
+      case 'month':
+        return daily(30); // immer 30 Tage zurück, 31 Punkte inkl. heute
+      default:
+        return [];
+    }
   }
 
   Widget _buildTimeline() {
