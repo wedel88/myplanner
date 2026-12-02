@@ -120,9 +120,9 @@ class TaskController extends Controller
     }
 
     // Eine Aufgabe aktualisieren (z.B. Häkchen setzen)
-    public function update(Request $request, Task $task)
+        public function update(Request $request, Task $task)
     {
-        // 1. SICHERHEIT: Grundsätzlicher Zugriff auf das Projekt prüfen
+        // 1. Grundsätzlicher Zugriff auf das Projekt prüfen
         $projectId = $task->container->project_id;
         if (!$this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
@@ -131,9 +131,10 @@ class TaskController extends Controller
         $user = Auth::user();
         $project = \App\Models\Project::find($projectId);
 
-         // 2. NEU: Rollen-Prüfung für die Zuweisung
+        // 2. Rollen-Prüfung für die Zuweisung
         if ($request->has('assigned_user_id') && $request->input('assigned_user_id') != $task->assigned_user_id) {
             
+            // Prüfen, ob der User Admin/PO ist oder das Projekt erstellt hat
             $isOwner = ($project->user_id === $user->id);
             $isAdminOrPO = false;
             if ($project->group_id) {
@@ -143,15 +144,26 @@ class TaskController extends Controller
                 }
             }
 
-            // NEU: Ein User darf sich IMMER selbst zuweisen (auch wenn die Task jemand anderem gehört)
+            // NEU: Hier ist die Regel für das "Ziehen" von Aufgaben
             $assigningToSelf = ((int)$request->input('assigned_user_id') === $user->id);
+            $taskAlreadyAssigned = ($task->assigned_user_id !== null);
 
-            if (!$isOwner && !$isAdminOrPO && !$assigningToSelf) {
-                return response()->json([
-                    'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben anderen zuweisen.'
-                ], 403);
+            // Wenn der User ein normales Mitglied ist:
+            if (!$isOwner && !$isAdminOrPO) {
+                // Er darf sich nur selbst zuweisen, WENN die Aufgabe noch niemandem gehört.
+                if ($assigningToSelf && $taskAlreadyAssigned) {
+                    return response()->json([
+                        'message' => 'Diese Aufgabe ist bereits jemand anderem zugewiesen. Du kannst sie nicht übernehmen.'
+                    ], 403);
+                }
+                
+                // Er darf niemanden anderen zuweisen
+                if (!$assigningToSelf) {
+                    return response()->json([
+                        'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben zuweisen.'
+                    ], 403);
+                }
             }
-        
         }
 
         // 3. Validierung (wie gehabt)

@@ -234,29 +234,8 @@ class ProjectController extends Controller
         // 3. Duplikate entfernen
         $assignableUsers = $assignableUsers->unique('id')->values();
 
-        // 4. NEU: Rollen-Prüfung
-        $isOwner = ($project->user_id === $user->id);
-        $isAdminOrPO = false;
-
-        if ($project->group_id) {
-            // Rolle des aktuellen Users in der Gruppe prüfen
-            $role = $project->group->users()
-                ->where('user_id', $user->id)
-                ->first()?->pivot->role;
-
-            if (in_array($role, ['admin', 'product_owner'])) {
-                $isAdminOrPO = true;
-            }
-        }
-
-        // 5. Wenn der User KEIN Admin/PO und NICHT der Ersteller ist,
-        //    filtern wir die Liste so, dass nur er selbst übrig bleibt.
-        if (!$isOwner && !$isAdminOrPO) {
-            $assignableUsers = $assignableUsers->filter(function ($u) use ($user) {
-                return $u->id === $user->id;
-            })->values();
-        }
-
+        // 4. WIR FILTERN HIER NICHT MEHR! 
+        // Alle User werden zurückgegeben, damit das Frontend sieht, wer zugewiesen ist.
         return response()->json($assignableUsers);
     }
 
