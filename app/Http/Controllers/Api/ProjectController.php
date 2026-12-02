@@ -215,6 +215,7 @@ class ProjectController extends Controller
     }
     public function users(Project $project)
     {
+        $user = auth()->user();
         $assignableUsers = collect();
 
         // 1. Den Ersteller des Projekts hinzufügen
@@ -226,18 +227,37 @@ class ProjectController extends Controller
 
         // 2. Wenn das Projekt einer Gruppe gehört, alle Gruppenmitglieder hinzufügen
         if ($project->group_id) {
-            $groupUsers = $project->group->users; // Beziehung aus dem Group-Model
+            $groupUsers = $project->group->users;
             $assignableUsers = $assignableUsers->merge($groupUsers);
         }
 
-        // 3. Duplikate entfernen (falls der Ersteller auch in der Gruppe ist)
+        // 3. Duplikate entfernen
         $assignableUsers = $assignableUsers->unique('id')->values();
 
+        // 4. NEU: Rollen-Prüfung
+        $isOwner = ($project->user_id === $user->id);
+        $isAdminOrPO = false;
+
+        if ($project->group_id) {
+            // Rolle des aktuellen Users in der Gruppe prüfen
+            $role = $project->group->users()
+                ->where('user_id', $user->id)
+                ->first()?->pivot->role;
+
+            if (in_array($role, ['admin', 'product_owner'])) {
+                $isAdminOrPO = true;
+            }
+        }
+
+        // 5. Wenn der User KEIN Admin/PO und NICHT der Ersteller ist,
+        //    filtern wir die Liste so, dass nur er selbst übrig bleibt.
+        if (!$isOwner && !$isAdminOrPO) {
+            $assignableUsers = $assignableUsers->filter(function ($u) use ($user) {
+                return $u->id === $user->id;
+            })->values();
+        }
+
         return response()->json($assignableUsers);
-    }
-    public function projectUsers(Project $project)
-    {
-        return $project->users;
     }
 
 

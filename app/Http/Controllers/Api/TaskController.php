@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\Auth;
 class TaskController extends Controller
 {
     // Hilfsmethode: Prüft, ob der User Zugriff auf das Projekt der Task hat
-        private function hasProjectAccess($projectId)
+    private function hasProjectAccess($projectId)
     {
         $user = Auth::user();
-        if (!$user) return false;
+        if (!$user)
+            return false;
 
         return \App\Models\Project::where('id', $projectId)
             ->where(function ($query) use ($user) {
@@ -22,14 +23,14 @@ class TaskController extends Controller
                 $query->where('user_id', $user->id)
                     // 2. Ist der User direkt im Projekt?
                     ->orWhereHas('users', function ($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    })
+                    $q->where('users.id', $user->id);
+                })
                     // 3. NEU: Ist der User Mitglied der Gruppe, zu der das Projekt gehört?
                     ->orWhereHas('group', function ($q) use ($user) {
-                        $q->whereHas('users', function ($subQuery) use ($user) {
-                            $subQuery->where('users.id', $user->id);
-                        });
+                    $q->whereHas('users', function ($subQuery) use ($user) {
+                        $subQuery->where('users.id', $user->id);
                     });
+                });
             })->exists();
     }
 
@@ -121,12 +122,42 @@ class TaskController extends Controller
     // Eine Aufgabe aktualisieren (z.B. Häkchen setzen)
     public function update(Request $request, Task $task)
     {
-        // SICHERHEIT: Prüfen, ob User Zugriff auf das Projekt hat
+        // 1. SICHERHEIT: Grundsätzlicher Zugriff auf das Projekt prüfen
         $projectId = $task->container->project_id;
         if (!$this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
         }
 
+        $user = Auth::user();
+        $project = \App\Models\Project::find($projectId);
+
+        // 2. NEU: Rollen-Prüfung für die Zuweisung
+        if ($request->has('assigned_user_id') && $request->input('assigned_user_id') != $task->assigned_user_id) {
+
+            // Prüfen, ob der User der Ersteller des Projekts ist
+            $isOwner = ($project->user_id === $user->id);
+
+            // Prüfen, ob der User Admin/PO in der Gruppe des Projekts ist
+            $isAdminOrPO = false;
+            if ($project->group_id) {
+                $role = $project->group->users()
+                    ->where('user_id', $user->id)
+                    ->first()?->pivot->role;
+
+                if (in_array($role, ['admin', 'product_owner'])) {
+                    $isAdminOrPO = true;
+                }
+            }
+
+            // Wenn der User weder Besitzer noch Admin/PO ist, darf er nicht zuweisen
+            if (!$isOwner && !$isAdminOrPO) {
+                return response()->json([
+                    'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben zuweisen.'
+                ], 403);
+            }
+        }
+
+        // 3. Validierung (wie gehabt)
         $validated = $request->validate([
             'container_id' => 'sometimes|exists:containers,id',
             'title' => 'sometimes|required|string|max:255',
