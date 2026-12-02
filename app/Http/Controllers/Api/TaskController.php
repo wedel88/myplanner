@@ -131,30 +131,27 @@ class TaskController extends Controller
         $user = Auth::user();
         $project = \App\Models\Project::find($projectId);
 
-        // 2. NEU: Rollen-Prüfung für die Zuweisung
+         // 2. NEU: Rollen-Prüfung für die Zuweisung
         if ($request->has('assigned_user_id') && $request->input('assigned_user_id') != $task->assigned_user_id) {
-
-            // Prüfen, ob der User der Ersteller des Projekts ist
+            
             $isOwner = ($project->user_id === $user->id);
-
-            // Prüfen, ob der User Admin/PO in der Gruppe des Projekts ist
             $isAdminOrPO = false;
             if ($project->group_id) {
-                $role = $project->group->users()
-                    ->where('user_id', $user->id)
-                    ->first()?->pivot->role;
-
+                $role = $project->group->users()->where('user_id', $user->id)->first()?->pivot->role;
                 if (in_array($role, ['admin', 'product_owner'])) {
                     $isAdminOrPO = true;
                 }
             }
 
-            // Wenn der User weder Besitzer noch Admin/PO ist, darf er nicht zuweisen
-            if (!$isOwner && !$isAdminOrPO) {
+            // NEU: Ein User darf sich IMMER selbst zuweisen (auch wenn die Task jemand anderem gehört)
+            $assigningToSelf = ((int)$request->input('assigned_user_id') === $user->id);
+
+            if (!$isOwner && !$isAdminOrPO && !$assigningToSelf) {
                 return response()->json([
-                    'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben zuweisen.'
+                    'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben anderen zuweisen.'
                 ], 403);
             }
+        
         }
 
         // 3. Validierung (wie gehabt)
