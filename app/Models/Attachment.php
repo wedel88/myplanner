@@ -19,8 +19,6 @@ class Attachment extends Model
         'user_id',
         'file_name',
         'file_path',
-        'file_size',
-        'mime_type',
     ];
 
     public function project()

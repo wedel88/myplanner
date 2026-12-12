@@ -1,29 +1,45 @@
-*.log
-.DS_Store
+
+# Environment and secrets
 .env
-.env.backup
-.env.production
-.phpactor.json
-.phpunit.result.cache
-/.codex
-/.cursor/
-/.idea
-/.nova
-/.phpunit.cache
-/.vscode
-/.zed
+.env.*
+!.env.example
 /auth.json
-/node_modules
-/public/build
-/public/fonts-manifest.dev.json
-/public/hot
-/public/storage
 /storage/*.key
-/storage/pail
-/vendor
+
+# Laravel
+/vendor/
+/public/storage
+/storage/pail/
+/database/*.sqlite
+/database/*.sqlite-*
+*.log
+
+# PHP development and testing
+/.phpunit.cache/
+.phpunit.result.cache
+.phpactor.json
 _ide_helper.php
-Homestead.json
-Homestead.yaml
-Thumbs.db
-frontend/build/
+
+# Flutter
 .dart_tool/
+/frontend/build/
+/frontend/.flutter-plugins
+/frontend/.flutter-plugins-dependencies
+
+# IDEs and development tools
+/.idea/
+/.vscode/
+/.codex/
+/.cursor/
+/.nova/
+/.zed/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+
+/node_modules/
+/public/build/
+/public/hot
+/public/fonts-manifest.dev.json
