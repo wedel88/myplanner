@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Container;
-use App\Models\Project;
 use Illuminate\Http\Request;
 
 class ContainerController extends Controller
@@ -27,7 +26,7 @@ class ContainerController extends Controller
     }
 
     // Einen neuen Container (Spalte) erstellen
-        public function store(Request $request)
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'project_id' => 'required|exists:projects,id',
@@ -40,7 +39,7 @@ class ContainerController extends Controller
 
         return response()->json([
             'message' => 'Container erfolgreich erstellt!',
-            'data' => $container
+            'data' => $container,
         ], 201);
     }
 
@@ -63,7 +62,7 @@ class ContainerController extends Controller
 
         return response()->json([
             'message' => 'Container aktualisiert',
-            'data' => $container
+            'data' => $container,
         ], 200);
     }
 
@@ -71,6 +70,7 @@ class ContainerController extends Controller
     public function destroy(Container $container)
     {
         $container->delete();
+
         return response()->json(['message' => 'Container gelöscht'], 200);
     }
 
@@ -78,6 +78,7 @@ class ContainerController extends Controller
     {
         $request->validate(['position' => 'required|integer']);
         $container->update(['position' => $request->position]); // position muss in $fillable sein!
+
         return response()->json(['success' => true]);
     }
 }

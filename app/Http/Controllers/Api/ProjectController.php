@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Project;
-use Illuminate\Http\Request;
 use App\Models\Attachment;
+use App\Models\Group;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
@@ -36,7 +39,7 @@ class ProjectController extends Controller
         $project->load([
             'group',
             'attachments.user',
-            'containers.tasks.attachments.user'
+            'containers.tasks.attachments.user',
         ]);
 
         return response()->json($project, 200);
@@ -46,8 +49,10 @@ class ProjectController extends Controller
     public function destroy(Project $project)
     {
         $project->delete();
+
         return response()->json(['message' => 'Projekt gelöscht'], 200);
     }
+
     public function getContainersWithTasks(Project $project)
     {
         // Wir laden Container und Tasks
@@ -58,11 +63,11 @@ class ProjectController extends Controller
                     $query->orderBy('position');
                 },
                 'tasks.subtasks',
-                'tasks.attachments.user'
+                'tasks.attachments.user',
             ])
             ->get();
 
-        // DER TRICK: Wir zwingen Laravel, die Felder is_ready und force_status 
+        // DER TRICK: Wir zwingen Laravel, die Felder is_ready und force_status
         // in das JSON zu packen, egal was passiert.
         $containers->each(function ($container) {
             $container->makeVisible(['force_status']);
@@ -83,7 +88,7 @@ class ProjectController extends Controller
         $hasAccess = $project->user_id === $user->id ||
             $project->users()->where('users.id', $user->id)->exists();
 
-        if (!$hasAccess) {
+        if (! $hasAccess) {
             return response()->json(['message' => 'Kein Zugriff auf dieses Projekt.'], 403);
         }
 
@@ -92,11 +97,11 @@ class ProjectController extends Controller
 
             // Prüfen: Darf der User in der NEUEN Gruppe Projekte hinzufügen?
             if ($request->input('group_id') !== null) {
-                $newGroup = \App\Models\Group::find($request->input('group_id'));
+                $newGroup = Group::find($request->input('group_id'));
                 if ($newGroup) {
                     $pivot = $newGroup->users()->where('user_id', $user->id)->first();
                     $roleInNewGroup = $pivot ? $pivot->pivot->role : null;
-                    if (!in_array($roleInNewGroup, ['admin', 'product_owner'])) {
+                    if (! in_array($roleInNewGroup, ['admin', 'product_owner'])) {
                         return response()->json(['message' => 'Du hast keine Berechtigung, Projekte in diese Gruppe aufzunehmen.'], 403);
                     }
                 }
@@ -108,7 +113,7 @@ class ProjectController extends Controller
                 if ($oldGroup) {
                     $pivot = $oldGroup->users()->where('user_id', $user->id)->first();
                     $roleInOldGroup = $pivot ? $pivot->pivot->role : null;
-                    if (!in_array($roleInOldGroup, ['admin', 'product_owner'])) {
+                    if (! in_array($roleInOldGroup, ['admin', 'product_owner'])) {
                         return response()->json(['message' => 'Du hast keine Berechtigung, dieses Projekt aus der aktuellen Gruppe zu entfernen.'], 403);
                     }
                 }
@@ -133,7 +138,7 @@ class ProjectController extends Controller
         // NEU: Wenn die Deadline geändert wurde, aktualisiere alle OFFENEN Tasks dieses Projekts
         if ($newDueDate !== $oldDueDate) {
             // Wir holen uns alle Tasks, die zu den Containern dieses Projekts gehören
-            $taskIds = \App\Models\Task::whereHas('container', function ($q) use ($project) {
+            $taskIds = Task::whereHas('container', function ($q) use ($project) {
                 $q->where('project_id', $project->id);
             })
                 // Nur Aufgaben, die noch nicht erledigt oder abgebrochen sind
@@ -141,12 +146,12 @@ class ProjectController extends Controller
                 ->pluck('id');
 
             // Update alle diese Tasks auf die neue Deadline
-            \App\Models\Task::whereIn('id', $taskIds)->update(['due_at' => $newDueDate]);
+            Task::whereIn('id', $taskIds)->update(['due_at' => $newDueDate]);
         }
 
         return response()->json([
             'message' => 'Projekt erfolgreich aktualisiert!',
-            'data' => $project->load('group')
+            'data' => $project->load('group'),
         ], 200);
     }
 
@@ -155,7 +160,7 @@ class ProjectController extends Controller
     {
         $request->validate([
             'project_ids' => 'required|array',
-            'project_ids.*' => 'exists:projects,id'
+            'project_ids.*' => 'exists:projects,id',
         ]);
 
         foreach ($request->project_ids as $index => $projectId) {
@@ -163,9 +168,10 @@ class ProjectController extends Controller
         }
 
         return response()->json([
-            'message' => 'Reihenfolge erfolgreich aktualisiert!'
+            'message' => 'Reihenfolge erfolgreich aktualisiert!',
         ], 200);
     }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -184,6 +190,7 @@ class ProjectController extends Controller
 
         return response()->json($project->load('group'), 201); // 👈 Optional: direkt mit Gruppe zurückgeben
     }
+
     public function addMember(Request $request, Project $project)
     {
         // 1. Prüfen, ob der aktuelle User überhaupt Zugriff auf das Projekt hat
@@ -191,7 +198,7 @@ class ProjectController extends Controller
         $hasAccess = $project->user_id === $currentUser->id ||
             $project->users()->where('users.id', $currentUser->id)->exists();
 
-        if (!$hasAccess) {
+        if (! $hasAccess) {
             return response()->json(['error' => 'Kein Zugriff auf dieses Projekt'], 403);
         }
 
@@ -201,7 +208,7 @@ class ProjectController extends Controller
         ]);
 
         // 3. Den User anhand der E-Mail finden
-        $newUser = \App\Models\User::where('email', $request->email)->first();
+        $newUser = User::where('email', $request->email)->first();
 
         // 4. Prüfen, ob der User schon Mitglied ist
         if ($project->users()->where('users.id', $newUser->id)->exists()) {
@@ -213,6 +220,7 @@ class ProjectController extends Controller
 
         return response()->json(['message' => 'Mitglied erfolgreich hinzugefügt'], 200);
     }
+
     public function users(Project $project)
     {
         $user = auth()->user();
@@ -220,9 +228,10 @@ class ProjectController extends Controller
 
         // 1. Den Ersteller des Projekts hinzufügen
         if ($project->user_id) {
-            $owner = \App\Models\User::find($project->user_id);
-            if ($owner)
+            $owner = User::find($project->user_id);
+            if ($owner) {
                 $assignableUsers->push($owner);
+            }
         }
 
         // 2. Wenn das Projekt einer Gruppe gehört, alle Gruppenmitglieder hinzufügen
@@ -234,17 +243,16 @@ class ProjectController extends Controller
         // 3. Duplikate entfernen
         $assignableUsers = $assignableUsers->unique('id')->values();
 
-        // 4. WIR FILTERN HIER NICHT MEHR! 
+        // 4. WIR FILTERN HIER NICHT MEHR!
         // Alle User werden zurückgegeben, damit das Frontend sieht, wer zugewiesen ist.
         return response()->json($assignableUsers);
     }
-
 
     // 1. Alle Dateien eines Projekts auflisten (Projektweit + alle Tasks im Projekt)
     public function projectFiles($projectId)
     {
         // 1. Alle Task-IDs ermitteln, die zu diesem Projekt gehören
-        $taskIds = \App\Models\Task::whereHas('container', function ($q) use ($projectId) {
+        $taskIds = Task::whereHas('container', function ($q) use ($projectId) {
             $q->where('project_id', $projectId);
         })->pluck('id');
 
@@ -254,7 +262,7 @@ class ProjectController extends Controller
                 $query->where('project_id', $projectId)
                     ->orWhereIn('task_id', $taskIds)
                     ->orWhereHas('comment', function ($q) use ($projectId, $taskIds) {
-                        $q->where(function ($sub) use ($projectId, $taskIds) {
+                        $q->where(function ($sub) use ($projectId) {
                             $sub->where('commentable_type', 'App\Models\Project')
                                 ->where('commentable_id', $projectId);
                         })->orWhere(function ($sub) use ($taskIds) {
@@ -284,6 +292,7 @@ class ProjectController extends Controller
 
         return response()->json(['message' => 'Datei erfolgreich gelöscht'], 200);
     }
+
     // Liefert alle archivierten Projekte des Users
     public function archived(Request $request)
     {
@@ -313,7 +322,7 @@ class ProjectController extends Controller
         if ($project->user_id === $user->id) {
             $hasAccess = true;
         }
-        // 2. Wenn nicht, prüfen wir, ob das Projekt zu einer Gruppe gehört, 
+        // 2. Wenn nicht, prüfen wir, ob das Projekt zu einer Gruppe gehört,
         //    in der der User Mitglied ist (oder Admin/PO).
         elseif ($project->group_id !== null) {
             $groupRole = $project->group->users()
@@ -326,17 +335,20 @@ class ProjectController extends Controller
             }
         }
 
-        if (!$hasAccess) {
+        if (! $hasAccess) {
             return response()->json(['message' => 'Keine Berechtigung: Du bist weder der Ersteller, noch Admin/PO der Gruppe.'], 403);
         }
 
         $project->update(['is_archived' => true]);
+
         return response()->json(['message' => 'Projekt erfolgreich archiviert.']);
     }
+
     // 1. Vorlagen auflisten
     public function templates()
     {
         $templates = Project::where('is_template', true)->with('containers.tasks')->get();
+
         return response()->json($templates, 200);
     }
 
@@ -344,6 +356,7 @@ class ProjectController extends Controller
     public function markAsTemplate(Project $project)
     {
         $project->update(['is_template' => true]);
+
         return response()->json(['message' => 'Projekt ist jetzt eine Vorlage.']);
     }
 
@@ -360,7 +373,7 @@ class ProjectController extends Controller
         // Neues Projekt erstellen
         $newProject = auth()->user()->projects()->create([
             'name' => $validated['name'],
-            'description' => 'Erstellt aus Vorlage: ' . $template->name,
+            'description' => 'Erstellt aus Vorlage: '.$template->name,
             'is_template' => false,
         ]);
         $newProject->users()->attach(auth()->id());

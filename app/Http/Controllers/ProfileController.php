@@ -21,7 +21,7 @@ class ProfileController extends Controller
         // Validierung der Eingaben
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'required|string|email|max:255|unique:users,email,'.$user->id,
             'current_password' => 'nullable|required_with:password',
             'password' => 'nullable|string|min:6',
         ]);
@@ -32,9 +32,9 @@ class ProfileController extends Controller
 
         // Passwort-Änderung prüfen, falls ein neues übergeben wurde
         if ($request->filled('password')) {
-            if (!Hash::check($request->current_password, $user->password)) {
+            if (! Hash::check($request->current_password, $user->password)) {
                 return response()->json([
-                    'message' => 'Das aktuelle Passwort ist nicht korrekt.'
+                    'message' => 'Das aktuelle Passwort ist nicht korrekt.',
                 ], 422);
             }
 
@@ -45,9 +45,10 @@ class ProfileController extends Controller
 
         return response()->json([
             'message' => 'Profil erfolgreich aktualisiert!',
-            'user' => $user
+            'user' => $user,
         ], 200);
     }
+
     public function updateAvatar(Request $request)
     {
         $request->validate([
@@ -62,7 +63,7 @@ class ProfileController extends Controller
 
         return response()->json([
             'message' => 'Avatar erfolgreich aktualisiert',
-            'avatar' => $path
+            'avatar' => $path,
         ]);
     }
 }

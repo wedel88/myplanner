@@ -2,13 +2,14 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Task;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class GenerateRecurringTasks extends Command
 {
     protected $signature = 'tasks:generate-recurring';
+
     protected $description = 'Generiert wiederkehrende Aufgaben strikt in der Ursprungsspalte des allerersten Originals';
 
     public function handle()
@@ -45,7 +46,7 @@ class GenerateRecurringTasks extends Command
                         ->whereDate('planned_start_at', $currentDate->toDateString())
                         ->exists();
 
-                    if (!$existingCopy && $currentDate->greaterThanOrEqualTo($startDate)) {
+                    if (! $existingCopy && $currentDate->greaterThanOrEqualTo($startDate)) {
 
                         Task::create([
                             'container_id' => $originalTask->original_container_id ?? $originalTask->container_id,

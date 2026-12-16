@@ -33,7 +33,7 @@ class SubtaskController extends Controller
 
         return response()->json([
             'message' => 'Subtask erfolgreich erstellt!',
-            'data' => $subtask
+            'data' => $subtask,
         ], 201);
     }
 
@@ -49,7 +49,7 @@ class SubtaskController extends Controller
 
         return response()->json([
             'message' => 'Subtask aktualisiert',
-            'data' => $subtask
+            'data' => $subtask,
         ], 200);
     }
 
@@ -57,6 +57,7 @@ class SubtaskController extends Controller
     public function destroy(Subtask $subtask)
     {
         $subtask->delete();
+
         return response()->json(['message' => 'Subtask gelöscht'], 200);
     }
 }

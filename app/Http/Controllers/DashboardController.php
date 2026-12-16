@@ -1,9 +1,11 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Project;
 use App\Models\Task;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
@@ -12,7 +14,7 @@ class DashboardController extends Controller
         $user = $request->user();
 
         // 1. Alle Projekte des Users (eigene + geteilte + Gruppen-Projekte)
-        $projects = \App\Models\Project::where(function ($query) use ($user) {
+        $projects = Project::where(function ($query) use ($user) {
             // Eigene Projekte
             $query->where('user_id', $user->id)
                 // Direkte Projektmitgliedschaft
@@ -47,7 +49,7 @@ class DashboardController extends Controller
             ->with([
                 'container.project.group',
                 'subtasks',
-                'assignedUser'
+                'assignedUser',
             ])
             ->orderBy('due_at', 'asc')
             ->get();
@@ -58,16 +60,16 @@ class DashboardController extends Controller
             'total' => $tasks->count(),
             'completed' => $tasks->where('status', 'completed')->count(),
             'pending' => $tasks->where('status', '!=', 'completed')->count(),
-            'overdue' => $tasks->filter(function ($task) use ($now) {
+            'overdue' => $tasks->filter(function ($task) {
                 return $task->status != 'completed' && $task->due_at && Carbon::parse($task->due_at)->isPast();
             })->count(),
-            'completed_today' => $tasks->filter(function ($task) use ($now) {
+            'completed_today' => $tasks->filter(function ($task) {
                 return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->isToday();
             })->count(),
             'completed_week' => $tasks->filter(function ($task) use ($now) {
                 return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->gte($now->copy()->subDays(7));
             })->count(),
-            'completed_month' => $tasks->filter(function ($task) use ($now) {
+            'completed_month' => $tasks->filter(function ($task) {
                 return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->isCurrentMonth();
             })->count(),
         ];
@@ -79,6 +81,7 @@ class DashboardController extends Controller
             'groups' => $groups,     // NEU
         ]);
     }
+
     // NEU: Liefert die Chart-Daten für einen bestimmten Zeitraum
     public function chartData(Request $request)
     {
@@ -109,7 +112,7 @@ class DashboardController extends Controller
 
         // 2. Für jeden Tag die Anzahl der erledigten Aufgaben zählen
         foreach ($dates as $date) {
-            $count = \App\Models\Task::whereHas('container.project', function ($query) use ($user) {
+            $count = Task::whereHas('container.project', function ($query) use ($user) {
                 $query->where(function ($q) use ($user) {
                     $q->where('user_id', $user->id)
                         ->orWhereHas('users', function ($subQ) use ($user) {

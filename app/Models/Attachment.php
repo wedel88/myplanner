@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Attachment extends Model
 {
@@ -19,8 +19,6 @@ class Attachment extends Model
         'user_id',
         'file_name',
         'file_path',
-        'file_size',
-        'mime_type',
     ];
 
     public function project()
@@ -37,6 +35,7 @@ class Attachment extends Model
     {
         return $this->belongsTo(User::class);
     }
+
     public function comment()
     {
         return $this->belongsTo(Comment::class);
