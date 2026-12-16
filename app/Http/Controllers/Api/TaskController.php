@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Task;
 use App\Models\Container;
+use App\Models\Project;
+use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,23 +15,24 @@ class TaskController extends Controller
     private function hasProjectAccess($projectId)
     {
         $user = Auth::user();
-        if (!$user)
+        if (! $user) {
             return false;
+        }
 
-        return \App\Models\Project::where('id', $projectId)
+        return Project::where('id', $projectId)
             ->where(function ($query) use ($user) {
                 // 1. Ist der User der Ersteller des Projekts?
                 $query->where('user_id', $user->id)
                     // 2. Ist der User direkt im Projekt?
                     ->orWhereHas('users', function ($q) use ($user) {
-                    $q->where('users.id', $user->id);
-                })
+                        $q->where('users.id', $user->id);
+                    })
                     // 3. NEU: Ist der User Mitglied der Gruppe, zu der das Projekt gehört?
                     ->orWhereHas('group', function ($q) use ($user) {
-                    $q->whereHas('users', function ($subQuery) use ($user) {
-                        $subQuery->where('users.id', $user->id);
+                        $q->whereHas('users', function ($subQuery) use ($user) {
+                            $subQuery->where('users.id', $user->id);
+                        });
                     });
-                });
             })->exists();
     }
 
@@ -38,6 +40,7 @@ class TaskController extends Controller
     private function getProjectIdFromContainer($containerId)
     {
         $container = Container::find($containerId);
+
         return $container ? $container->project_id : null;
     }
 
@@ -76,7 +79,7 @@ class TaskController extends Controller
 
         // SICHERHEIT: Darf der User in dieses Projekt schreiben?
         $projectId = $this->getProjectIdFromContainer($validated['container_id']);
-        if (!$projectId || !$this->hasProjectAccess($projectId)) {
+        if (! $projectId || ! $this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf dieses Projekt.'], 403);
         }
 
@@ -84,16 +87,16 @@ class TaskController extends Controller
         $container = Container::find($validated['container_id']);
         if ($container && $container->force_status) {
             $validated['status'] = $container->force_status;
-        } else if (!isset($validated['status'])) {
+        } elseif (! isset($validated['status'])) {
             $validated['status'] = 'open';
         }
 
-        if (!isset($validated['is_ready'])) {
+        if (! isset($validated['is_ready'])) {
             $validated['is_ready'] = false;
         }
-        if (!isset($validated['due_at'])) {
+        if (! isset($validated['due_at'])) {
             $projectId = $container->project_id;
-            $project = \App\Models\Project::find($projectId);
+            $project = Project::find($projectId);
             if ($project && $project->due_at) {
                 $validated['due_at'] = $project->due_at;
             }
@@ -103,7 +106,7 @@ class TaskController extends Controller
 
         return response()->json([
             'message' => 'Aufgabe erfolgreich erstellt!',
-            'data' => $task->load('subtasks')
+            'data' => $task->load('subtasks'),
         ], 201);
     }
 
@@ -112,7 +115,7 @@ class TaskController extends Controller
     {
         // SICHERHEIT: Prüfen, ob User Zugriff auf das Projekt hat
         $projectId = $task->container->project_id;
-        if (!$this->hasProjectAccess($projectId)) {
+        if (! $this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
         }
 
@@ -120,20 +123,20 @@ class TaskController extends Controller
     }
 
     // Eine Aufgabe aktualisieren (z.B. Häkchen setzen)
-        public function update(Request $request, Task $task)
+    public function update(Request $request, Task $task)
     {
         // 1. Grundsätzlicher Zugriff auf das Projekt prüfen
         $projectId = $task->container->project_id;
-        if (!$this->hasProjectAccess($projectId)) {
+        if (! $this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
         }
 
         $user = Auth::user();
-        $project = \App\Models\Project::find($projectId);
+        $project = Project::find($projectId);
 
         // 2. Rollen-Prüfung für die Zuweisung
         if ($request->has('assigned_user_id') && $request->input('assigned_user_id') != $task->assigned_user_id) {
-            
+
             // Prüfen, ob der User Admin/PO ist oder das Projekt erstellt hat
             $isOwner = ($project->user_id === $user->id);
             $isAdminOrPO = false;
@@ -145,22 +148,22 @@ class TaskController extends Controller
             }
 
             // NEU: Hier ist die Regel für das "Ziehen" von Aufgaben
-            $assigningToSelf = ((int)$request->input('assigned_user_id') === $user->id);
+            $assigningToSelf = ((int) $request->input('assigned_user_id') === $user->id);
             $taskAlreadyAssigned = ($task->assigned_user_id !== null);
 
             // Wenn der User ein normales Mitglied ist:
-            if (!$isOwner && !$isAdminOrPO) {
+            if (! $isOwner && ! $isAdminOrPO) {
                 // Er darf sich nur selbst zuweisen, WENN die Aufgabe noch niemandem gehört.
                 if ($assigningToSelf && $taskAlreadyAssigned) {
                     return response()->json([
-                        'message' => 'Diese Aufgabe ist bereits jemand anderem zugewiesen. Du kannst sie nicht übernehmen.'
+                        'message' => 'Diese Aufgabe ist bereits jemand anderem zugewiesen. Du kannst sie nicht übernehmen.',
                     ], 403);
                 }
-                
+
                 // Er darf niemanden anderen zuweisen
-                if (!$assigningToSelf) {
+                if (! $assigningToSelf) {
                     return response()->json([
-                        'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben zuweisen.'
+                        'message' => 'Keine Berechtigung: Nur Admins und Product Owner dürfen Aufgaben zuweisen.',
                     ], 403);
                 }
             }
@@ -186,7 +189,7 @@ class TaskController extends Controller
 
         return response()->json([
             'message' => 'Aufgabe aktualisiert',
-            'data' => $task->load('subtasks')
+            'data' => $task->load('subtasks'),
         ], 200);
     }
 
@@ -195,11 +198,12 @@ class TaskController extends Controller
     {
         // SICHERHEIT: Prüfen, ob User Zugriff auf das Projekt hat
         $projectId = $task->container->project_id;
-        if (!$this->hasProjectAccess($projectId)) {
+        if (! $this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
         }
 
         $task->delete();
+
         return response()->json(['message' => 'Aufgabe gelöscht'], 200);
     }
 
@@ -208,7 +212,7 @@ class TaskController extends Controller
     {
         // SICHERHEIT: Prüfen, ob User Zugriff auf das Projekt hat
         $projectId = $task->container->project_id;
-        if (!$this->hasProjectAccess($projectId)) {
+        if (! $this->hasProjectAccess($projectId)) {
             return response()->json(['message' => 'Kein Zugriff auf diese Aufgabe.'], 403);
         }
 
@@ -238,7 +242,7 @@ class TaskController extends Controller
         return response()->json([
             'message' => 'Task verschoben',
             'new_status' => $newStatus,
-            'is_ready' => false
+            'is_ready' => false,
         ]);
     }
 }

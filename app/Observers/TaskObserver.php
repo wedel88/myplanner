@@ -10,7 +10,7 @@ class TaskObserver
     public function retrieved(Task $task)
     {
         // --- 1. LOGIK FÜR ABLAUFDATUM (closed_incomplete) ---
-        if ($task->due_at && !in_array($task->status, ['completed', 'closed_incomplete'])) {
+        if ($task->due_at && ! in_array($task->status, ['completed', 'closed_incomplete'])) {
             $dueDate = $task->due_at instanceof Carbon ? $task->due_at : Carbon::parse($task->due_at);
             if ($dueDate->isPast()) {
                 $task->status = 'closed_incomplete';
@@ -25,7 +25,7 @@ class TaskObserver
             $startDate = $task->planned_start_at instanceof Carbon
                 ? $task->planned_start_at
                 : Carbon::parse($task->planned_start_at);
-            
+
             // Wenn der Startzeitpunkt erreicht oder überschritten ist
             if ($startDate->isPast() || $startDate->isToday()) {
                 $task->status = 'in_progress';

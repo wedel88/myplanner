@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Subtask;
 
 class Task extends Model
 {
@@ -49,7 +48,7 @@ class Task extends Model
     {
         return $this->belongsTo(Container::class);
     }
-    
+
     // Ursprünglicher Container, falls benötigt
     public function originalContainer()
     {

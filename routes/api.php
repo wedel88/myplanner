@@ -1,19 +1,17 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\ProjectController;
-use App\Http\Controllers\Api\ContainerController;
-use App\Http\Controllers\Api\TaskController;
-use App\Http\Controllers\Api\SubtaskController;
-use App\Http\Controllers\Api\CommentController;
+use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CommentController;
+use App\Http\Controllers\Api\ContainerController;
+use App\Http\Controllers\Api\GroupController;
+use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\SubtaskController;
+use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route; //
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\Response;
-use App\Http\Controllers\Api\AttachmentController; //
-use App\Http\Controllers\Api\GroupController;
 
 // ==========================================
 // ÖFFENTLICHE ROUTEN (Kein Login nötig)
@@ -21,12 +19,12 @@ use App\Http\Controllers\Api\GroupController;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
-//profilbild
+// profilbild
 // Öffentliche Route für Avatars mit Dateiendungen (.jpg, .png etc.)
 Route::get('/avatars/{filename}', function ($filename) {
-    $path = 'avatars/' . $filename;
+    $path = 'avatars/'.$filename;
 
-    if (!Storage::disk('public')->exists($path)) {
+    if (! Storage::disk('public')->exists($path)) {
         abort(404);
     }
 
@@ -35,7 +33,6 @@ Route::get('/avatars/{filename}', function ($filename) {
 
     return response($file, 200)->header('Content-Type', $type);
 })->where('filename', '.*'); // 👈 WICHTIG: Erlaubt Punkte und Dateiendungen im Parameter!
-
 
 // ==========================================
 // GESCHÜTZTE ROUTEN (Nur mit Token)
@@ -75,15 +72,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/comments', [CommentController::class, 'store']);
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
     Route::put('/comments/{comment}', [CommentController::class, 'update']);
-    //Dashboard
+    // Dashboard
     Route::get('/dashboard/tasks', [DashboardController::class, 'index']);
     Route::get('/dashboard/chart-data', [DashboardController::class, 'chartData']);
-    //Profile
+    // Profile
     Route::get('/me', [ProfileController::class, 'show']);
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
     Route::put('/profile', [ProfileController::class, 'update']);
 
-    //Attachments
+    // Attachments
     // Task-Anhänge
     Route::post('/tasks/{task}/attachments', [AttachmentController::class, 'storeForTask']);
 
@@ -104,9 +101,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/groups/{group}/projects/assign', [GroupController::class, 'assignProject']);
     Route::delete('/groups/{group}/projects/{project}', [GroupController::class, 'removeProject']);
     Route::apiResource('groups', GroupController::class);
-    //Templates
+    // Templates
     Route::get('/templates', [ProjectController::class, 'templates']);
-Route::post('/projects/{project}/mark-template', [ProjectController::class, 'markAsTemplate']);
-Route::post('/projects/from-template', [ProjectController::class, 'storeFromTemplate']);
+    Route::post('/projects/{project}/mark-template', [ProjectController::class, 'markAsTemplate']);
+    Route::post('/projects/from-template', [ProjectController::class, 'storeFromTemplate']);
 
 });

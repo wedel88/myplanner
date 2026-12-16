@@ -43,6 +43,7 @@ class Project extends Model
     {
         return $this->morphMany(Comment::class, 'commentable');
     }
+
     // 1. Nur die Dateien, die direkt am Projekt hochgeladen wurden:
     public function attachments()
     {
@@ -68,6 +69,7 @@ class Project extends Model
         // Beide Listen zusammenführen
         return $projectFiles->merge($taskFiles);
     }
+
     public function group()
     {
         return $this->belongsTo(Group::class);

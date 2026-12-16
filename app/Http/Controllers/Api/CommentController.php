@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Comment;
 use App\Models\Attachment;
+use App\Models\Comment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class CommentController extends Controller
 {
@@ -18,9 +20,9 @@ class CommentController extends Controller
         ]);
 
         $type = $request->commentable_type;
-        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\' . ucfirst($type);
+        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\'.ucfirst($type);
 
-        if (!class_exists($modelClass)) {
+        if (! class_exists($modelClass)) {
             return response()->json(['error' => 'Modell nicht gefunden'], 404);
         }
 
@@ -37,7 +39,7 @@ class CommentController extends Controller
     // Einen neuen Kommentar erstellen
     public function store(Request $request)
     {
-        \Illuminate\Support\Facades\Log::info('FILES IM REQUEST:', [
+        Log::info('FILES IM REQUEST:', [
             'has_file' => $request->hasFile('file'),
             'all_files' => $request->allFiles(),
             'all_inputs' => $request->all(),
@@ -51,7 +53,7 @@ class CommentController extends Controller
         ]);
 
         $type = $request->commentable_type;
-        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\' . ucfirst($type);
+        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\'.ucfirst($type);
 
         $comment = Comment::create([
             'user_id' => $request->user()->id,
@@ -74,7 +76,7 @@ class CommentController extends Controller
                 'file_name' => $file->getClientOriginalName(),
             ]);
 
-            \Illuminate\Support\Facades\Log::info('ATTACHMENT CREATED:', $attachment->toArray());
+            Log::info('ATTACHMENT CREATED:', $attachment->toArray());
         }
 
         return response()->json($comment->load(['user', 'attachments']), 201);
@@ -84,7 +86,7 @@ class CommentController extends Controller
     public function update(Request $request, Comment $comment)
     {
         $user = $request->user();
-        if (!$user || $comment->user_id !== $user->id) {
+        if (! $user || $comment->user_id !== $user->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -107,11 +109,12 @@ class CommentController extends Controller
 
         // Alle verknüpften Attachments löschen
         foreach ($comment->attachments as $att) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($att->file_path);
+            Storage::disk('public')->delete($att->file_path);
             $att->delete();
         }
 
         $comment->delete();
+
         return response()->json(['message' => 'Kommentar gelöscht'], 200);
     }
 }

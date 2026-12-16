@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attachment;
-use App\Models\Task;
 use App\Models\Project;
+use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -17,7 +17,7 @@ class AttachmentController extends Controller
         return $this->saveAttachment($request, [
             'task_id' => $task->id,
             'project_id' => null,
-            'folder' => 'task-attachments'
+            'folder' => 'task-attachments',
         ]);
     }
 
@@ -27,7 +27,7 @@ class AttachmentController extends Controller
         return $this->saveAttachment($request, [
             'task_id' => null,
             'project_id' => $project->id,
-            'folder' => 'project-attachments'
+            'folder' => 'project-attachments',
         ]);
     }
 
@@ -40,7 +40,7 @@ class AttachmentController extends Controller
 
         $file = $request->file('file');
         $originalName = $file->getClientOriginalName();
-        
+
         // Im entsprechenden Ordner speichern
         $path = $file->store($options['folder'], 'public');
 
