@@ -4,32 +4,53 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Subtask;
+use App\Models\Task;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class SubtaskController extends Controller
 {
-    // Alle Subtasks abrufen (optional nach task_id filtern)
     public function index(Request $request)
     {
-        $query = Subtask::query();
+        Gate::authorize('viewAny', Subtask::class);
 
-        if ($request->has('task_id')) {
-            $query->where('task_id', $request->task_id);
+        $validated = $request->validate([
+            'task_id' => 'sometimes|required|integer|exists:tasks,id',
+        ]);
+
+        $query = Subtask::accessibleBy($request->user());
+
+        if (isset($validated['task_id'])) {
+            $task = Task::findOrFail($validated['task_id']);
+
+            Gate::authorize('view', $task);
+
+            $query->where('task_id', $task->id);
         }
 
-        return response()->json($query->get(), 200);
+        return response()->json(
+            $query->orderBy('position')
+                ->orderBy('id')
+                ->get(),
+            200
+        );
     }
 
-    // Einen neuen Subtask erstellen
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'task_id' => 'required|exists:tasks,id',
+            'task_id' => 'required|integer|exists:tasks,id',
             'title' => 'required|string|max:255',
             'is_completed' => 'nullable|boolean',
         ]);
 
-        $subtask = Subtask::create($validated);
+        $task = Task::findOrFail($validated['task_id']);
+
+        Gate::authorize('create', [Subtask::class, $task]);
+
+        $validated['is_completed'] = $validated['is_completed'] ?? false;
+
+        $subtask = $task->subtasks()->create($validated);
 
         return response()->json([
             'message' => 'Subtask erfolgreich erstellt!',
@@ -37,9 +58,17 @@ class SubtaskController extends Controller
         ], 201);
     }
 
-    // Einen Subtask aktualisieren (z.B. als erledigt markieren / abhaken)
+    public function show(Subtask $subtask)
+    {
+        Gate::authorize('view', $subtask);
+
+        return response()->json($subtask, 200);
+    }
+
     public function update(Request $request, Subtask $subtask)
     {
+        Gate::authorize('update', $subtask);
+
         $validated = $request->validate([
             'title' => 'sometimes|required|string|max:255',
             'is_completed' => 'sometimes|boolean',
@@ -53,11 +82,14 @@ class SubtaskController extends Controller
         ], 200);
     }
 
-    // Einen Subtask löschen
     public function destroy(Subtask $subtask)
     {
+        Gate::authorize('delete', $subtask);
+
         $subtask->delete();
 
-        return response()->json(['message' => 'Subtask gelöscht'], 200);
+        return response()->json([
+            'message' => 'Subtask gelöscht',
+        ], 200);
     }
 }
