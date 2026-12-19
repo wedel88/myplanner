@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -73,5 +74,15 @@ class Task extends Model
     public function attachments()
     {
         return $this->hasMany(Attachment::class);
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        return $query->whereHas(
+            'container.project',
+            function (Builder $query) use ($user) {
+                $query->accessibleBy($user);
+            }
+        );
     }
 }
