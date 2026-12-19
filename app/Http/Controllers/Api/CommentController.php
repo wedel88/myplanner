@@ -5,116 +5,173 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Attachment;
 use App\Models\Comment;
+use App\Models\Project;
+use App\Models\Task;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class CommentController extends Controller
 {
-    // Kommentare für eine Task oder ein Projekt laden
     public function index(Request $request)
     {
-        $request->validate([
+        Gate::authorize('viewAny', Comment::class);
+
+        $validated = $request->validate([
             'commentable_type' => 'required|string',
             'commentable_id' => 'required|integer',
         ]);
 
-        $type = $request->commentable_type;
-        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\'.ucfirst($type);
+        $commentable = $this->resolveCommentable(
+            $validated['commentable_type'],
+            $validated['commentable_id']
+        );
 
-        if (! class_exists($modelClass)) {
-            return response()->json(['error' => 'Modell nicht gefunden'], 404);
-        }
-
-        $commentable = $modelClass::findOrFail($request->commentable_id);
+        Gate::authorize('view', $commentable);
 
         $comments = $commentable->comments()
             ->with(['user', 'attachments'])
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get();
 
         return response()->json($comments, 200);
     }
 
-    // Einen neuen Kommentar erstellen
     public function store(Request $request)
     {
-        Log::info('FILES IM REQUEST:', [
-            'has_file' => $request->hasFile('file'),
-            'all_files' => $request->allFiles(),
-            'all_inputs' => $request->all(),
-        ]);
-
-        $request->validate([
+        $validated = $request->validate([
             'commentable_type' => 'required|string',
             'commentable_id' => 'required|integer',
-            'content' => 'nullable|string',
-            'file' => 'nullable|file|max:10240',
+            'content' => 'nullable|string|required_without:file',
+            'file' => 'nullable|file|max:20480',
         ]);
 
-        $type = $request->commentable_type;
-        $modelClass = str_contains($type, '\\') ? $type : 'App\\Models\\'.ucfirst($type);
+        $commentable = $this->resolveCommentable(
+            $validated['commentable_type'],
+            $validated['commentable_id']
+        );
 
-        $comment = Comment::create([
-            'user_id' => $request->user()->id,
-            'commentable_type' => $modelClass,
-            'commentable_id' => $request->commentable_id,
-            'content' => $request->input('content', ''),
-        ]);
+        Gate::authorize('create', [Comment::class, $commentable]);
 
-        // Wenn hier eine Datei erkannt wird, wird sie gespeichert
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $path = $file->store('comment-attachments', 'public');
+        $path = null;
 
-            $attachment = Attachment::create([
-                'user_id' => $request->user()->id,
-                'comment_id' => $comment->id,
-                'project_id' => $modelClass === 'App\\Models\\Project' ? $request->commentable_id : null,
-                'task_id' => $modelClass === 'App\\Models\\Task' ? $request->commentable_id : null,
-                'file_path' => $path,
-                'file_name' => $file->getClientOriginalName(),
-            ]);
+        try {
+            $comment = DB::transaction(function () use ($request, $validated, $commentable, &$path) {
+                $comment = $commentable->comments()->create([
+                    'user_id' => $request->user()->id,
+                    'content' => $validated['content'] ?? '',
+                ]);
 
-            Log::info('ATTACHMENT CREATED:', $attachment->toArray());
+                if ($request->hasFile('file')) {
+                    $file = $request->file('file');
+
+                    $path = $file->store(
+                        'comment-attachments',
+                        'public'
+                    );
+
+                    if ($path === false) {
+                        throw new RuntimeException(
+                            'Datei konnte nicht gespeichert werden.'
+                        );
+                    }
+
+                    Attachment::create([
+                        'user_id' => $request->user()->id,
+                        'comment_id' => $comment->id,
+                        'project_id' => $commentable instanceof Project
+                            ? $commentable->id
+                            : null,
+                        'task_id' => $commentable instanceof Task
+                            ? $commentable->id
+                            : null,
+                        'file_path' => $path,
+                        'file_name' => $file->getClientOriginalName(),
+                    ]);
+                }
+
+                return $comment;
+            });
+        } catch (Throwable $exception) {
+            if (is_string($path)) {
+                Storage::disk('public')->delete($path);
+            }
+
+            throw $exception;
         }
 
-        return response()->json($comment->load(['user', 'attachments']), 201);
+        return response()->json(
+            $comment->load(['user', 'attachments']),
+            201
+        );
     }
 
-    // Kommentar bearbeiten
     public function update(Request $request, Comment $comment)
     {
-        $user = $request->user();
-        if (! $user || $comment->user_id !== $user->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
+        Gate::authorize('update', $comment);
 
-        $request->validate([
+        $validated = $request->validate([
             'content' => 'required|string',
         ]);
 
         $comment->update([
-            'content' => $request->input('content'),
+            'content' => $validated['content'],
         ]);
 
-        return response()->json($comment->load(['user', 'attachments']), 200);
+        return response()->json(
+            $comment->load(['user', 'attachments']),
+            200
+        );
     }
 
     public function destroy(Comment $comment)
     {
-        if ($comment->user_id !== auth()->id()) {
-            return response()->json(['error' => 'Du kannst nur deine eigenen Kommentare löschen.'], 403);
+        Gate::authorize('delete', $comment);
+
+        $paths = DB::transaction(function () use ($comment) {
+            $paths = $comment->attachments()
+                ->pluck('file_path')
+                ->all();
+
+            $comment->attachments()->delete();
+
+            $comment->delete();
+
+            return $paths;
+        });
+
+        if ($paths !== []) {
+            Storage::disk('public')->delete($paths);
         }
 
-        // Alle verknüpften Attachments löschen
-        foreach ($comment->attachments as $att) {
-            Storage::disk('public')->delete($att->file_path);
-            $att->delete();
-        }
+        return response()->json([
+            'message' => 'Kommentar gelöscht',
+        ], 200);
+    }
 
-        $comment->delete();
+    private function resolveCommentable(
+        string $type,
+        int $id
+    ): Project|Task {
+        $modelClass = match (strtolower($type)) {
+            'project',
+            'app\\models\\project' => Project::class,
 
-        return response()->json(['message' => 'Kommentar gelöscht'], 200);
+            'task',
+            'app\\models\\task' => Task::class,
+
+            default => throw ValidationException::withMessages([
+                'commentable_type' => [
+                    'Nur Projekte und Aufgaben sind zulässig.',
+                ],
+            ]),
+        };
+
+        return $modelClass::findOrFail($id);
     }
 }
