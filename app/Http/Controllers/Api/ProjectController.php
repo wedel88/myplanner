@@ -9,6 +9,8 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
@@ -16,16 +18,23 @@ class ProjectController extends Controller
     // Alle Projekte abrufen
     public function index()
     {
-        $user = auth()->user();
-        $projects = Project::where(function ($query) use ($user) {
-            $query->where('user_id', $user->id)
-                ->orWhereHas('group', function ($q) use ($user) {
-                    $q->whereHas('users', function ($subQuery) use ($user) {
-                        $subQuery->where('users.id', $user->id);
-                    });
-                });
-        })
-            ->where('is_archived', false) // <-- NEU
+        Gate::authorize('viewAny', Project::class);
+
+        $projects = Project::accessibleBy(auth()->user())
+            ->where('is_archived', false)
+            ->with('group')
+            ->get();
+
+        return response()->json($projects, 200);
+    }
+
+    // Liefert alle archivierten Projekte des Users
+    public function archived(Request $request)
+    {
+        Gate::authorize('viewAny', Project::class);
+
+        $projects = Project::accessibleBy(auth()->user())
+            ->where('is_archived', true)
             ->with('group')
             ->get();
 
@@ -35,7 +44,8 @@ class ProjectController extends Controller
     // Ein einzelnes Projekt mit Containern und Aufgaben anzeigen
     public function show(Project $project)
     {
-        // Lädt das Projekt inklusive Gruppe, Anhängen und Tasks
+        Gate::authorize('view', $project);
+
         $project->load([
             'group',
             'attachments.user',
@@ -48,6 +58,8 @@ class ProjectController extends Controller
     // Ein Projekt löschen
     public function destroy(Project $project)
     {
+        Gate::authorize('delete', $project);
+
         $project->delete();
 
         return response()->json(['message' => 'Projekt gelöscht'], 200);
@@ -55,6 +67,7 @@ class ProjectController extends Controller
 
     public function getContainersWithTasks(Project $project)
     {
+        Gate::authorize('view', $project);
         // Wir laden Container und Tasks
         $containers = $project->containers()
             ->orderBy('position')
@@ -82,94 +95,74 @@ class ProjectController extends Controller
     // Ein bestehendes Projekt aktualisieren (Bearbeiten)
     public function update(Request $request, Project $project)
     {
-        $user = auth()->user();
-
-        // 1. Grundsätzliche Zugriffsprüfung: Ist der User Besitzer oder Mitglied?
-        $hasAccess = $project->user_id === $user->id ||
-            $project->users()->where('users.id', $user->id)->exists();
-
-        if (! $hasAccess) {
-            return response()->json(['message' => 'Kein Zugriff auf dieses Projekt.'], 403);
-        }
-
-        // 2. Wenn die group_id geändert werden soll, prüfen wir die Rollen in der ALTEN und NEUEN Gruppe
-        if ($request->has('group_id') && $request->input('group_id') != $project->group_id) {
-
-            // Prüfen: Darf der User in der NEUEN Gruppe Projekte hinzufügen?
-            if ($request->input('group_id') !== null) {
-                $newGroup = Group::find($request->input('group_id'));
-                if ($newGroup) {
-                    $pivot = $newGroup->users()->where('user_id', $user->id)->first();
-                    $roleInNewGroup = $pivot ? $pivot->pivot->role : null;
-                    if (! in_array($roleInNewGroup, ['admin', 'product_owner'])) {
-                        return response()->json(['message' => 'Du hast keine Berechtigung, Projekte in diese Gruppe aufzunehmen.'], 403);
-                    }
-                }
-            }
-
-            // Prüfen: Darf der User das Projekt aus der ALTEN Gruppe entfernen?
-            if ($project->group_id !== null) {
-                $oldGroup = $project->group;
-                if ($oldGroup) {
-                    $pivot = $oldGroup->users()->where('user_id', $user->id)->first();
-                    $roleInOldGroup = $pivot ? $pivot->pivot->role : null;
-                    if (! in_array($roleInOldGroup, ['admin', 'product_owner'])) {
-                        return response()->json(['message' => 'Du hast keine Berechtigung, dieses Projekt aus der aktuellen Gruppe zu entfernen.'], 403);
-                    }
-                }
-            }
-        }
+        Gate::authorize('update', $project);
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'description' => 'nullable|string',
             'sort_order' => 'sometimes|integer',
-            'group_id' => 'nullable|exists:groups,id',
-            'is_template' => 'sometimes|boolean', // <-- NEU
-            'due_at' => 'nullable|date',          // <-- NEU
+            'group_id' => 'sometimes|nullable|integer',
+            'is_template' => 'sometimes|boolean',
+            'due_at' => 'nullable|date',
         ]);
 
-        // Prüfen, ob sich die Deadline geändert hat
-        $newDueDate = $validated['due_at'] ?? null;
-        $oldDueDate = $project->due_at;
+        if (array_key_exists('group_id', $validated)) {
+            if (
+                ($validated['group_id'] === null) !== ($project->group_id === null)
+                || (int) $validated['group_id'] !== (int) $project->group_id
+            ) {
+                abort(422, 'Gruppenzuordnung über die Gruppenverwaltung ändern.');
+            }
 
-        $project->update($validated);
-
-        // NEU: Wenn die Deadline geändert wurde, aktualisiere alle OFFENEN Tasks dieses Projekts
-        if ($newDueDate !== $oldDueDate) {
-            // Wir holen uns alle Tasks, die zu den Containern dieses Projekts gehören
-            $taskIds = Task::whereHas('container', function ($q) use ($project) {
-                $q->where('project_id', $project->id);
-            })
-                // Nur Aufgaben, die noch nicht erledigt oder abgebrochen sind
-                ->whereNotIn('status', ['completed', 'closed_incomplete'])
-                ->pluck('id');
-
-            // Update alle diese Tasks auf die neue Deadline
-            Task::whereIn('id', $taskIds)->update(['due_at' => $newDueDate]);
+            unset($validated['group_id']);
         }
 
-        return response()->json([
-            'message' => 'Projekt erfolgreich aktualisiert!',
-            'data' => $project->load('group'),
-        ], 200);
+        return DB::transaction(function () use ($project, $validated) {
+            $project->update($validated);
+
+            if ($project->wasChanged('due_at')) {
+                Task::whereHas('container', function ($query) use ($project) {
+                    $query->where('project_id', $project->id);
+                })
+                    ->whereNotIn('status', ['completed', 'closed_incomplete'])
+                    ->update(['due_at' => $project->due_at]);
+            }
+
+            return response()->json([
+                'message' => 'Projekt erfolgreich aktualisiert!',
+                'data' => $project->load('group'),
+            ], 200);
+        });
     }
 
     // Projekte neu sortieren (für die manuelle Priorisierung per Drag & Drop)
     public function reorder(Request $request)
     {
-        $request->validate([
-            'project_ids' => 'required|array',
-            'project_ids.*' => 'exists:projects,id',
+        $validated = $request->validate([
+            'project_ids' => 'required|array|min:1',
+            'project_ids.*' => 'required|integer|distinct|exists:projects,id',
         ]);
 
-        foreach ($request->project_ids as $index => $projectId) {
-            Project::where('id', $projectId)->update(['sort_order' => $index]);
-        }
+        return DB::transaction(function () use ($validated) {
+            $projects = Project::whereIn('id', $validated['project_ids'])
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-        return response()->json([
-            'message' => 'Reihenfolge erfolgreich aktualisiert!',
-        ], 200);
+            foreach ($validated['project_ids'] as $projectId) {
+                Gate::authorize('update', $projects->get($projectId));
+            }
+
+            foreach ($validated['project_ids'] as $index => $projectId) {
+                $projects->get($projectId)->update([
+                    'sort_order' => $index,
+                ]);
+            }
+
+            return response()->json([
+                'message' => 'Reihenfolge erfolgreich aktualisiert!',
+            ], 200);
+        });
     }
 
     public function store(Request $request)
@@ -178,79 +171,70 @@ class ProjectController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'group_id' => 'nullable|exists:groups,id',
-            'is_template' => 'sometimes|boolean', // <-- NEU
-            'due_at' => 'nullable|date',          // <-- NEU
+            'is_template' => 'sometimes|boolean',
+            'due_at' => 'nullable|date',
         ]);
 
-        // Projekt für den aktuellen User erstellen (inklusive group_id falls mitgeschickt)
-        $project = auth()->user()->projects()->create($validated);
+        return DB::transaction(function () use ($validated) {
+            $group = isset($validated['group_id'])
+                ? Group::lockForUpdate()->findOrFail($validated['group_id'])
+                : null;
 
-        // Den Ersteller automatisch als Mitglied hinzufügen
-        $project->users()->attach(auth()->id());
+            Gate::authorize('create', [Project::class, $group]);
 
-        return response()->json($project->load('group'), 201); // 👈 Optional: direkt mit Gruppe zurückgeben
+            $project = auth()->user()->projects()->create($validated);
+
+            $project->users()->attach(auth()->id());
+
+            return response()->json($project->load('group'), 201);
+        });
     }
 
     public function addMember(Request $request, Project $project)
     {
-        // 1. Prüfen, ob der aktuelle User überhaupt Zugriff auf das Projekt hat
-        $currentUser = auth()->user();
-        $hasAccess = $project->user_id === $currentUser->id ||
-            $project->users()->where('users.id', $currentUser->id)->exists();
+        Gate::authorize('manageMembers', $project);
 
-        if (! $hasAccess) {
-            return response()->json(['error' => 'Kein Zugriff auf dieses Projekt'], 403);
-        }
-
-        // 2. Die E-Mail des neuen Mitglieds validieren
-        $request->validate([
+        $validated = $request->validate([
             'email' => 'required|email|exists:users,email',
         ]);
 
-        // 3. Den User anhand der E-Mail finden
-        $newUser = User::where('email', $request->email)->first();
+        $newUser = User::where('email', $validated['email'])
+            ->firstOrFail();
 
-        // 4. Prüfen, ob der User schon Mitglied ist
-        if ($project->users()->where('users.id', $newUser->id)->exists()) {
-            return response()->json(['message' => 'Dieser User ist bereits Mitglied'], 400);
-        }
+        $project->users()->syncWithoutDetaching([$newUser->id]);
 
-        // 5. Den User zum Projekt hinzufügen
-        $project->users()->attach($newUser->id);
-
-        return response()->json(['message' => 'Mitglied erfolgreich hinzugefügt'], 200);
+        return response()->json([
+            'message' => 'Mitglied erfolgreich hinzugefügt',
+        ], 200);
     }
 
     public function users(Project $project)
     {
-        $user = auth()->user();
-        $assignableUsers = collect();
+        Gate::authorize('view', $project);
 
-        // 1. Den Ersteller des Projekts hinzufügen
-        if ($project->user_id) {
-            $owner = User::find($project->user_id);
-            if ($owner) {
-                $assignableUsers->push($owner);
-            }
+        if ($project->group_id !== null) {
+            return response()->json(
+                $project->group->users()->get()
+            );
         }
 
-        // 2. Wenn das Projekt einer Gruppe gehört, alle Gruppenmitglieder hinzufügen
-        if ($project->group_id) {
-            $groupUsers = $project->group->users;
-            $assignableUsers = $assignableUsers->merge($groupUsers);
+        $users = $project->users()->get();
+
+        if ($project->owner) {
+            $users->push($project->owner);
         }
 
-        // 3. Duplikate entfernen
-        $assignableUsers = $assignableUsers->unique('id')->values();
-
-        // 4. WIR FILTERN HIER NICHT MEHR!
-        // Alle User werden zurückgegeben, damit das Frontend sieht, wer zugewiesen ist.
-        return response()->json($assignableUsers);
+        return response()->json(
+            $users->unique('id')->values()
+        );
     }
 
     // 1. Alle Dateien eines Projekts auflisten (Projektweit + alle Tasks im Projekt)
     public function projectFiles($projectId)
     {
+        $project = Project::findOrFail($projectId);
+
+        Gate::authorize('view', $project);
         // 1. Alle Task-IDs ermitteln, die zu diesem Projekt gehören
         $taskIds = Task::whereHas('container', function ($q) use ($projectId) {
             $q->where('project_id', $projectId);
@@ -293,61 +277,27 @@ class ProjectController extends Controller
         return response()->json(['message' => 'Datei erfolgreich gelöscht'], 200);
     }
 
-    // Liefert alle archivierten Projekte des Users
-    public function archived(Request $request)
-    {
-        $user = auth()->user();
-        $projects = Project::where(function ($query) use ($user) {
-            $query->where('user_id', $user->id)
-                ->orWhereHas('group', function ($q) use ($user) {
-                    $q->whereHas('users', function ($subQuery) use ($user) {
-                        $subQuery->where('users.id', $user->id);
-                    });
-                });
-        })
-            ->where('is_archived', true)
-            ->with('group')
-            ->get();
-
-        return response()->json($projects, 200);
-    }
-
     // Archiviert ein Projekt
     public function archive(Project $project)
     {
-        $user = auth()->user();
-        $hasAccess = false;
-
-        // 1. Ist der User der Ersteller (Besitzer) des Projekts?
-        if ($project->user_id === $user->id) {
-            $hasAccess = true;
-        }
-        // 2. Wenn nicht, prüfen wir, ob das Projekt zu einer Gruppe gehört,
-        //    in der der User Mitglied ist (oder Admin/PO).
-        elseif ($project->group_id !== null) {
-            $groupRole = $project->group->users()
-                ->where('user_id', $user->id)
-                ->first()?->pivot->role;
-
-            // Erlaube es, wenn der User ein Admin oder Product Owner in der Gruppe ist
-            if (in_array($groupRole, ['admin', 'product_owner'])) {
-                $hasAccess = true;
-            }
-        }
-
-        if (! $hasAccess) {
-            return response()->json(['message' => 'Keine Berechtigung: Du bist weder der Ersteller, noch Admin/PO der Gruppe.'], 403);
-        }
+        Gate::authorize('archive', $project);
 
         $project->update(['is_archived' => true]);
 
-        return response()->json(['message' => 'Projekt erfolgreich archiviert.']);
+        return response()->json([
+            'message' => 'Projekt erfolgreich archiviert.',
+        ]);
     }
 
     // 1. Vorlagen auflisten
     public function templates()
     {
-        $templates = Project::where('is_template', true)->with('containers.tasks')->get();
+        Gate::authorize('viewAny', Project::class);
+
+        $templates = Project::accessibleBy(auth()->user())
+            ->where('is_template', true)
+            ->with('containers.tasks')
+            ->get();
 
         return response()->json($templates, 200);
     }
@@ -355,6 +305,8 @@ class ProjectController extends Controller
     // 2. Ein Projekt als Vorlage markieren
     public function markAsTemplate(Project $project)
     {
+        Gate::authorize('markAsTemplate', $project);
+
         $project->update(['is_template' => true]);
 
         return response()->json(['message' => 'Projekt ist jetzt eine Vorlage.']);
@@ -368,34 +320,43 @@ class ProjectController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
-        $template = Project::with('containers.tasks')->findOrFail($validated['template_id']);
+        $template = Project::findOrFail($validated['template_id']);
 
-        // Neues Projekt erstellen
-        $newProject = auth()->user()->projects()->create([
-            'name' => $validated['name'],
-            'description' => 'Erstellt aus Vorlage: '.$template->name,
-            'is_template' => false,
-        ]);
-        $newProject->users()->attach(auth()->id());
+        Gate::authorize('useTemplate', $template);
+        Gate::authorize('create', Project::class);
 
-        // Struktur kopieren (Spalten und Tasks)
-        foreach ($template->containers as $container) {
-            $newContainer = $newProject->containers()->create([
-                'name' => $container->name,
-                'position' => $container->position,
-                'force_status' => $container->force_status,
+        return DB::transaction(function () use ($template, $validated) {
+            $template->load('containers.tasks');
+
+            $newProject = auth()->user()->projects()->create([
+                'name' => $validated['name'],
+                'description' => 'Erstellt aus Vorlage: ' . $template->name,
+                'is_template' => false,
             ]);
 
-            foreach ($container->tasks as $task) {
-                $newContainer->tasks()->create([
-                    'title' => $task->title,
-                    'description' => $task->description,
-                    'status' => 'open', // Neue Tasks starten immer als 'open'
-                    'position' => $task->position,
-                ]);
-            }
-        }
+            $newProject->users()->attach(auth()->id());
 
-        return response()->json(['message' => 'Projekt aus Vorlage erstellt!', 'data' => $newProject], 201);
+            foreach ($template->containers as $container) {
+                $newContainer = $newProject->containers()->create([
+                    'name' => $container->name,
+                    'position' => $container->position,
+                    'force_status' => $container->force_status,
+                ]);
+
+                foreach ($container->tasks as $task) {
+                    $newContainer->tasks()->create([
+                        'title' => $task->title,
+                        'description' => $task->description,
+                        'status' => 'open',
+                        'position' => $task->position,
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'message' => 'Projekt aus Vorlage erstellt!',
+                'data' => $newProject,
+            ], 201);
+        });
     }
 }

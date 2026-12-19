@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -73,5 +74,32 @@ class Project extends Model
     public function group()
     {
         return $this->belongsTo(Group::class);
+    }
+
+    public function scopeAccessibleBy(
+        Builder $query,
+        User $user
+    ): Builder {
+        return $query->where(function (Builder $query) use ($user) {
+            $query->where(function (Builder $personal) use ($user) {
+                $personal->whereNull('group_id')
+                    ->where(function (Builder $access) use ($user) {
+                        $access->where('user_id', $user->id)
+                            ->orWhereHas('users', function (Builder $members) use ($user) {
+                                $members->where('users.id', $user->id);
+                            });
+                    });
+            })->orWhere(function (Builder $groupProjects) use ($user) {
+                $groupProjects->whereNotNull('group_id')
+                    ->whereHas('group.users', function (Builder $members) use ($user) {
+                        $members->where('users.id', $user->id)
+                            ->whereIn('group_user.role', [
+                                'admin',
+                                'product_owner',
+                                'member',
+                            ]);
+                    });
+            });
+        });
     }
 }
