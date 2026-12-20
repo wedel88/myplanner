@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:fl_chart/fl_chart.dart';
 
-import '../main.dart';
+import '../config/server_config.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_navigation_bar.dart'; // Für die einheitliche Navigation
 
@@ -55,7 +55,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('$apiBaseUrl/dashboard/tasks'),
+        Uri.parse('$serverBaseUrl/api/dashboard/tasks'),
         headers: headers,
       );
 

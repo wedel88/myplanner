@@ -48,7 +48,11 @@ class CommentController extends Controller
             'commentable_type' => 'required|string',
             'commentable_id' => 'required|integer',
             'content' => 'nullable|string|required_without:file',
-            'file' => 'nullable|file|max:20480',
+            'file' => [
+                'nullable',
+                'file',
+                'max:'.config('attachments.max_size_kb'),
+            ],
         ]);
 
         $commentable = $this->resolveCommentable(
@@ -72,7 +76,7 @@ class CommentController extends Controller
 
                     $path = $file->store(
                         'comment-attachments',
-                        'public'
+                        config('attachments.disk')
                     );
 
                     if ($path === false) {
@@ -92,6 +96,8 @@ class CommentController extends Controller
                             : null,
                         'file_path' => $path,
                         'file_name' => $file->getClientOriginalName(),
+                        'mime_type' => $file->getMimeType(),
+                        'file_size' => $file->getSize(),
                     ]);
                 }
 
@@ -99,7 +105,7 @@ class CommentController extends Controller
             });
         } catch (Throwable $exception) {
             if (is_string($path)) {
-                Storage::disk('public')->delete($path);
+                Storage::disk(config('attachments.disk'))->delete($path);
             }
 
             throw $exception;
@@ -146,7 +152,7 @@ class CommentController extends Controller
         });
 
         if ($paths !== []) {
-            Storage::disk('public')->delete($paths);
+            Storage::disk(config('attachments.disk'))->delete($paths);
         }
 
         return response()->json([

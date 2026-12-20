@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'package:http/http.dart' as http;
-import 'package:web/web.dart' as web;
 
-import '../main.dart';
+import '../widgets/attachment_download.dart';
+import '../config/server_config.dart';
 import '../services/auth_service.dart';
 import '../widgets/project_chat_sheet.dart';
 import '../widgets/project_files_dialog.dart';
@@ -16,13 +16,8 @@ import '../widgets/app_navigation_bar.dart'; // <-- Neue Navigation
 
 class ProjectInfoScreen extends StatefulWidget {
   final Map<String, dynamic> project;
-  final String apiBaseUrl;
 
-  const ProjectInfoScreen({
-    super.key,
-    required this.project,
-    required this.apiBaseUrl,
-  });
+  const ProjectInfoScreen({super.key, required this.project});
 
   @override
   State<ProjectInfoScreen> createState() => _ProjectInfoScreenState();
@@ -81,7 +76,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
       final projectId = _currentProject['id'];
 
       final response = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/projects/$projectId'),
+        Uri.parse('$serverBaseUrl/api/projects/$projectId'),
         headers: headers,
       );
 
@@ -108,7 +103,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     final headers = await AuthService.getHeaders();
     try {
       final response = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/groups'),
+        Uri.parse('$serverBaseUrl/api/groups'),
         headers: headers,
       );
       if (response.statusCode == 200 && mounted) {
@@ -147,7 +142,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     try {
       final projectId = _currentProject['id'];
       final response = await http.put(
-        Uri.parse('${widget.apiBaseUrl}/projects/$projectId'),
+        Uri.parse('$serverBaseUrl/api/projects/$projectId'),
         headers: headers,
         body: json.encode({field: newValue}),
       );
@@ -238,7 +233,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     final headers = await AuthService.getHeaders();
     try {
       final response = await http.put(
-        Uri.parse('${widget.apiBaseUrl}/projects/${_currentProject['id']}'),
+        Uri.parse('$serverBaseUrl/api/projects/${_currentProject['id']}'),
         headers: headers,
         body: json.encode({'group_id': groupId}),
       );
@@ -281,7 +276,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
 
       var request = http.MultipartRequest(
         'POST',
-        Uri.parse('${widget.apiBaseUrl}/projects/$projectId/attachments'),
+        Uri.parse('$serverBaseUrl/api/projects/$projectId/attachments'),
       );
       request.headers.addAll(headers);
       request.files.add(
@@ -473,7 +468,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
                             final headers = await AuthService.getHeaders();
                             await http.put(
                               Uri.parse(
-                                '${widget.apiBaseUrl}/projects/${_currentProject['id']}',
+                                '$serverBaseUrl/api/projects/${_currentProject['id']}',
                               ),
                               headers: headers,
                               body: json.encode({
@@ -620,8 +615,6 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
                                 itemBuilder: (context, index) {
                                   final file = allFiles[index];
                                   final fileName = file['file_name'] ?? 'Datei';
-                                  final fileUrl =
-                                      '$storageBaseUrl/${file['file_path']}';
                                   final isTaskFile = file['task_id'] != null;
                                   final taskTitle = file['task_title'];
 
@@ -669,8 +662,11 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
                                           Icons.download,
                                           size: 18,
                                         ),
-                                        onPressed: () =>
-                                            web.window.open(fileUrl, '_blank'),
+                                        onPressed: () => downloadAttachment(
+                                          context,
+                                          file['id'] as int,
+                                          fileName,
+                                        ),
                                       ),
                                     ),
                                   );

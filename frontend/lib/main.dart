@@ -6,18 +6,6 @@ import 'services/auth_service.dart';
 import '/screens/profile_screen.dart';
 import '/screens/user_dashboard_screen.dart';
 
-// WICHTIG: Kein flutter_localizations Import mehr!
-
-const String apiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://127.0.0.1:8000/api',
-);
-
-const String storageBaseUrl = String.fromEnvironment(
-  'STORAGE_BASE_URL',
-  defaultValue: 'http://127.0.0.1:8000/storage',
-);
-
 void main() {
   runApp(const MyPlannerApp());
 }

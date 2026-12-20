@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
-import '../main.dart';
+import '../config/server_config.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_navigation_bar.dart';
 
@@ -42,7 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('$apiBaseUrl/me'),
+        Uri.parse('$serverBaseUrl/api/me'),
         headers: headers,
       );
 
@@ -137,7 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.put(
-        Uri.parse('$apiBaseUrl/profile'),
+        Uri.parse('$serverBaseUrl/api/profile'),
         headers: headers,
         body: json.encode({
           'name': _nameController.text,
@@ -214,7 +214,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       var request = http.MultipartRequest(
         'POST',
-        Uri.parse('$apiBaseUrl/profile/avatar'),
+        Uri.parse('$serverBaseUrl/api/profile/avatar'),
       );
       request.headers.addAll(headers);
       request.files.add(
@@ -305,7 +305,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final bool isDesktop = MediaQuery.of(context).size.width > 800;
 
     final userAvatarUrl = _userData['avatar'] != null
-        ? '$apiBaseUrl/${_userData['avatar']}'
+        ? '$serverBaseUrl/api/${_userData['avatar']}'
         : null;
 
     return Scaffold(

@@ -47,7 +47,7 @@ class CommentAuthorizationTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('public');
+        Storage::fake(config('attachments.disk'));
 
         $this->admin = User::factory()->create();
         $this->productOwner = User::factory()->create();
@@ -105,26 +105,26 @@ class CommentAuthorizationTest extends TestCase
 
         $this->projectComment = $this->groupProject
             ->comments()->create([
-                    'user_id' => $this->member->id,
-                    'content' => 'Projektkommentar',
-                ]);
+                'user_id' => $this->member->id,
+                'content' => 'Projektkommentar',
+            ]);
 
         $this->taskComment = $this->groupTask
             ->comments()->create([
-                    'user_id' => $this->member->id,
-                    'content' => 'Aufgabenkommentar',
-                ]);
+                'user_id' => $this->member->id,
+                'content' => 'Aufgabenkommentar',
+            ]);
 
         $this->personalComment = $this->personalProject
             ->comments()->create([
-                    'user_id' => $this->admin->id,
-                    'content' => 'Privater Kommentar',
-                ]);
+                'user_id' => $this->admin->id,
+                'content' => 'Privater Kommentar',
+            ]);
     }
 
     private function commentUrl(Project|Task $commentable): string
     {
-        return '/api/comments?' . http_build_query([
+        return '/api/comments?'.http_build_query([
             'commentable_type' => $commentable::class,
             'commentable_id' => $commentable->id,
         ]);
@@ -358,7 +358,7 @@ class CommentAuthorizationTest extends TestCase
             'project' => $this->groupProject,
             'task' => $this->groupTask,
         ] as $type => $target) {
-            $this->getJson('/api/comments?' . http_build_query([
+            $this->getJson('/api/comments?'.http_build_query([
                 'commentable_type' => $type,
                 'commentable_id' => $target->id,
             ]))->assertOk();
@@ -385,7 +385,7 @@ class CommentAuthorizationTest extends TestCase
             'Illuminate\\Support\\Facades\\DB',
             'invalid_model',
         ] as $type) {
-            $this->getJson('/api/comments?' . http_build_query([
+            $this->getJson('/api/comments?'.http_build_query([
                 'commentable_type' => $type,
                 'commentable_id' => 1,
             ]))->assertUnprocessable()
@@ -632,7 +632,7 @@ class CommentAuthorizationTest extends TestCase
             'file_name' => 'test.pdf',
         ]);
 
-        Storage::disk('public')->assertExists(
+        Storage::disk(config('attachments.disk'))->assertExists(
             $attachment->file_path
         );
     }
@@ -665,7 +665,7 @@ class CommentAuthorizationTest extends TestCase
             'project_id' => null,
         ]);
 
-        Storage::disk('public')->assertExists(
+        Storage::disk(config('attachments.disk'))->assertExists(
             $attachment->file_path
         );
     }
@@ -691,7 +691,7 @@ class CommentAuthorizationTest extends TestCase
 
         $this->assertSame(
             [],
-            Storage::disk('public')->allFiles()
+            Storage::disk(config('attachments.disk'))->allFiles()
         );
     }
 
@@ -705,7 +705,7 @@ class CommentAuthorizationTest extends TestCase
             'content' => 'Zu große Datei',
             'file' => UploadedFile::fake()->create(
                 'large.pdf',
-                20481
+                config('attachments.max_size_kb') + 1
             ),
         ], [
             'Accept' => 'application/json',
@@ -720,7 +720,7 @@ class CommentAuthorizationTest extends TestCase
 
         $this->assertSame(
             [],
-            Storage::disk('public')->allFiles()
+            Storage::disk(config('attachments.disk'))->allFiles()
         );
     }
 
@@ -730,7 +730,7 @@ class CommentAuthorizationTest extends TestCase
 
         $path = 'comment-attachments/test.pdf';
 
-        Storage::disk('public')->put($path, 'Testinhalt');
+        Storage::disk(config('attachments.disk'))->put($path, 'Testinhalt');
 
         $attachment = Attachment::create([
             'user_id' => $this->member->id,
@@ -752,14 +752,14 @@ class CommentAuthorizationTest extends TestCase
             'id' => $attachment->id,
         ]);
 
-        Storage::disk('public')->assertMissing($path);
+        Storage::disk(config('attachments.disk'))->assertMissing($path);
     }
 
     public function test_unauthorized_comment_deletion_preserves_attachment(): void
     {
         $path = 'comment-attachments/test.pdf';
 
-        Storage::disk('public')->put($path, 'Testinhalt');
+        Storage::disk(config('attachments.disk'))->put($path, 'Testinhalt');
 
         $attachment = Attachment::create([
             'user_id' => $this->member->id,
@@ -783,6 +783,6 @@ class CommentAuthorizationTest extends TestCase
             'id' => $attachment->id,
         ]);
 
-        Storage::disk('public')->assertExists($path);
+        Storage::disk(config('attachments.disk'))->assertExists($path);
     }
 }

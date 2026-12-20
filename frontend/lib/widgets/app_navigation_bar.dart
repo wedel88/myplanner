@@ -85,8 +85,7 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
                 () => Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        const GroupManagementScreen(apiBaseUrl: apiBaseUrl),
+                    builder: (_) => const GroupManagementScreen(),
                   ),
                 ),
               ),

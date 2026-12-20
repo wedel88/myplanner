@@ -58,7 +58,7 @@ class DatabaseMigrationTest extends TestCase
 
     public function test_all_consolidated_migrations_have_run(): void
     {
-        $this->assertDatabaseCount('migrations', 13);
+        $this->assertDatabaseCount('migrations', 14);
     }
 
     public function test_project_has_required_columns(): void

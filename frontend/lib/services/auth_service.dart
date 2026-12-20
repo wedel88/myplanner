@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../main.dart';
+import '../config/server_config.dart';
 
 class AuthService {
   static Future<void> saveToken(String token) async {
@@ -27,7 +27,7 @@ class AuthService {
   ) async {
     try {
       final response = await http.post(
-        Uri.parse('$apiBaseUrl/login'),
+        Uri.parse('$serverBaseUrl/api/login'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -63,26 +63,26 @@ class AuthService {
   }
 
   static Future<void> logout() async {
-    // Zuerst lokale Speicherwerte entfernen (garantiert schnellen Logout)
+    final token = await getToken();
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('user_id');
 
-    // Optional im Hintergrund den Server informieren (ohne die UI zu blockieren)
+    if (token == null) return;
+
     try {
-      final token = await getToken();
-      if (token != null) {
-        http.post(
-          Uri.parse('$apiBaseUrl/logout'),
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': 'Bearer $token',
-          },
-        );
-      }
-    } catch (e) {
-      print('Logout Fehler beim Server: $e');
+      await http
+          .post(
+            Uri.parse('$serverBaseUrl/api/logout'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Lokaler Logout bleibt auch bei Netzwerkfehlern bestehen.
     }
   }
 
@@ -107,7 +107,7 @@ class AuthService {
   ) async {
     try {
       final response = await http.post(
-        Uri.parse('$apiBaseUrl/register'),
+        Uri.parse('$serverBaseUrl/api/register'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',

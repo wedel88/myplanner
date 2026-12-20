@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
-import '../main.dart';
+import '../config/server_config.dart';
 import '../widgets/kanban_container.dart';
 import '../widgets/project_chat_sheet.dart';
 import 'task_detail_screen.dart';
@@ -49,7 +49,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     }
 
     final url = Uri.parse(
-      '$apiBaseUrl/projects/${widget.projectId}/containers',
+      '$serverBaseUrl/api/projects/${widget.projectId}/containers',
     );
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
@@ -155,7 +155,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _createContainer(String name, {String? forceStatus}) async {
-    final url = Uri.parse('$apiBaseUrl/containers');
+    final url = Uri.parse('$serverBaseUrl/api/containers');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -267,7 +267,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     String name, {
     String? forceStatus,
   }) async {
-    final url = Uri.parse('$apiBaseUrl/containers/$containerId');
+    final url = Uri.parse('$serverBaseUrl/api/containers/$containerId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return;
 
@@ -326,7 +326,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _deleteContainer(int containerId) async {
-    final url = Uri.parse('$apiBaseUrl/containers/$containerId');
+    final url = Uri.parse('$serverBaseUrl/api/containers/$containerId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -378,7 +378,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _deleteTask(int taskId) async {
-    final url = Uri.parse('$apiBaseUrl/tasks/$taskId');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/$taskId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -452,7 +452,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     String title,
     String description,
   ) async {
-    final url = Uri.parse('$apiBaseUrl/tasks');
+    final url = Uri.parse('$serverBaseUrl/api/tasks');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -485,7 +485,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     int containerId,
     int newPosition,
   ) async {
-    final url = Uri.parse('$apiBaseUrl/containers/$containerId/reorder');
+    final url = Uri.parse('$serverBaseUrl/api/containers/$containerId/reorder');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -637,7 +637,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     String status,
     String? dueAt,
   ) async {
-    final url = Uri.parse('$apiBaseUrl/tasks/$taskId');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/$taskId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -705,7 +705,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
   Future<void> _fetchProjectUsers() async {
     final headers = await AuthService.getHeaders();
-    final url = Uri.parse('$apiBaseUrl/projects/${widget.projectId}/users');
+    final url = Uri.parse(
+      '$serverBaseUrl/api/projects/${widget.projectId}/users',
+    );
     try {
       final response = await http.get(url, headers: headers);
       if (mounted && response.statusCode == 200) {
@@ -719,7 +721,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _createSubtask(int taskId, String title) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -749,7 +751,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _toggleSubtask(int subtaskId, bool currentStatus) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks/$subtaskId');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks/$subtaskId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -773,7 +775,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _updateSubtaskTitle(int subtaskId, String newTitle) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks/$subtaskId');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks/$subtaskId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return; // 🛡️ Schutz nach await
 
@@ -804,7 +806,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     int newPosition,
   ) async {
     // Wir rufen jetzt IMMER die 'move'-Route auf, egal ob die Spalte gleich bleibt oder nicht
-    final url = Uri.parse('$apiBaseUrl/tasks/$taskId/move');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/$taskId/move');
     final headers = await AuthService.getHeaders();
     if (!mounted) return;
 
@@ -846,7 +848,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
   // 2. Das "Bereit"-Häkchen klicken
   Future<void> _toggleTaskReady(int taskId, bool isReady) async {
-    final url = Uri.parse('$apiBaseUrl/tasks/$taskId');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/$taskId');
     final headers = await AuthService.getHeaders();
 
     // 1. Optimistisches UI-Update
@@ -879,7 +881,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _deleteSubtask(int subtaskId) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks/$subtaskId');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks/$subtaskId');
     final headers = await AuthService.getHeaders();
     if (!mounted) return;
 
@@ -1098,10 +1100,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => ProjectInfoScreen(
-                    project: projectData,
-                    apiBaseUrl: apiBaseUrl,
-                  ),
+                  builder: (_) => ProjectInfoScreen(project: projectData),
                 ),
               ).then(
                 (_) => fetchBoardData(showLoader: false),

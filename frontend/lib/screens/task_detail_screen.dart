@@ -6,9 +6,9 @@ import 'package:http/http.dart' as http;
 
 import 'dart:typed_data';
 
-import 'package:web/web.dart' as web;
+import '../widgets/attachment_download.dart';
 
-import '../main.dart';
+import '../config/server_config.dart';
 import '../widgets/project_chat_sheet.dart';
 import '../services/auth_service.dart';
 import '../widgets/inline_editable_text.dart';
@@ -87,8 +87,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final headers = await AuthService.getHeaders();
     final int? projectId = widget.projectId;
     final String url = projectId != null
-        ? '$apiBaseUrl/projects/$projectId/users'
-        : '$apiBaseUrl/users';
+        ? '$serverBaseUrl/api/projects/$projectId/users'
+        : '$serverBaseUrl/api/users';
 
     try {
       final response = await http.get(Uri.parse(url), headers: headers);
@@ -104,7 +104,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _fetchTaskDetails() async {
-    final url = Uri.parse('$apiBaseUrl/tasks/${widget.task['id']}');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/${widget.task['id']}');
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(url, headers: headers);
@@ -124,7 +124,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   // Speichert ein einzelnes Feld der Task im Backend
   Future<void> _saveField(String field, dynamic value) async {
     setState(() => _isSaving = true);
-    final url = Uri.parse('$apiBaseUrl/tasks/${_task['id']}');
+    final url = Uri.parse('$serverBaseUrl/api/tasks/${_task['id']}');
     final headers = await AuthService.getHeaders();
 
     try {
@@ -166,7 +166,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final title = _newSubtaskController.text.trim();
     if (title.isEmpty) return;
 
-    final url = Uri.parse('$apiBaseUrl/subtasks');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks');
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.post(
@@ -191,7 +191,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _deleteSubtask(int subtaskId) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks/$subtaskId');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks/$subtaskId');
     final headers = await AuthService.getHeaders();
 
     try {
@@ -209,7 +209,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> _toggleSubtask(int subtaskId, bool currentStatus) async {
-    final url = Uri.parse('$apiBaseUrl/subtasks/$subtaskId');
+    final url = Uri.parse('$serverBaseUrl/api/subtasks/$subtaskId');
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.put(
@@ -245,7 +245,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
       var request = http.MultipartRequest(
         'POST',
-        Uri.parse('$apiBaseUrl/tasks/$taskId/attachments'),
+        Uri.parse('$serverBaseUrl/api/tasks/$taskId/attachments'),
       );
       request.headers.addAll(headers);
       request.files.add(
@@ -950,8 +950,6 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                             ) {
                               final fileName =
                                   attachment['file_name'] ?? 'Datei';
-                              final fileUrl =
-                                  '$storageBaseUrl/${attachment['file_path']}';
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8.0),
                                 child: Row(
@@ -979,8 +977,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                                         size: 20,
                                         color: Colors.grey,
                                       ),
-                                      onPressed: () =>
-                                          web.window.open(fileUrl, '_blank'),
+                                      onPressed: () => downloadAttachment(
+                                        context,
+                                        attachment['id'] as int,
+                                        fileName,
+                                      ),
                                     ),
                                   ],
                                 ),

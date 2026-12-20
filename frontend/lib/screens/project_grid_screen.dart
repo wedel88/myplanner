@@ -10,6 +10,7 @@ import '../widgets/project_chat_sheet.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
+import '../config/server_config.dart';
 
 class ProjectGridScreen extends StatefulWidget {
   const ProjectGridScreen({super.key});
@@ -23,9 +24,8 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
   List<dynamic> _groups =
       []; // Wird für den "Gruppe zuweisen" Dialog im Projekt benötigt
   bool _isLoading = true;
-  final bool _showArchived = false; // Steuert, ob archivierte Projekte geladen werden
-
-  final String baseUrl = apiBaseUrl;
+  final bool _showArchived =
+      false; // Steuert, ob archivierte Projekte geladen werden
 
   @override
   void initState() {
@@ -40,7 +40,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
 
     try {
       final response = await http.get(
-        Uri.parse('$baseUrl/projects'),
+        Uri.parse('$serverBaseUrl/api/projects'),
         headers: headers,
       );
       if (!mounted) return;
@@ -65,8 +65,8 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
     final url = _showArchived
-        ? '$baseUrl/projects?archived=1'
-        : '$baseUrl/projects';
+        ? '$serverBaseUrl/api/projects?archived=1'
+        : '$serverBaseUrl/api/projects';
   }
 
   //archivieren
@@ -102,7 +102,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
       final headers = await AuthService.getHeaders();
       // Wir rufen die POST-Route auf, die wir in api.php definiert haben
       final response = await http.post(
-        Uri.parse('$baseUrl/projects/$id/archive'),
+        Uri.parse('$serverBaseUrl/api/projects/$id/archive'),
         headers: headers,
       );
 
@@ -133,7 +133,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
     final headers = await AuthService.getHeaders();
     try {
       final response = await http.get(
-        Uri.parse('$baseUrl/groups'),
+        Uri.parse('$serverBaseUrl/api/groups'),
         headers: headers,
       );
       if (response.statusCode == 200 && mounted) {
@@ -151,7 +151,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
     if (!mounted) return;
 
     final response = await http.delete(
-      Uri.parse('$baseUrl/projects/$id'),
+      Uri.parse('$serverBaseUrl/api/projects/$id'),
       headers: headers,
     );
     if (!mounted) return;
@@ -164,7 +164,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
   void _showTemplateDialog() async {
     final headers = await AuthService.getHeaders();
     final response = await http.get(
-      Uri.parse('$baseUrl/templates'),
+      Uri.parse('$serverBaseUrl/api/templates'),
       headers: headers,
     );
 
@@ -238,7 +238,9 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                               'name': nameController.text.trim(),
                             });
                             await http.post(
-                              Uri.parse('$baseUrl/projects/from-template'),
+                              Uri.parse(
+                                '$serverBaseUrl/api/projects/from-template',
+                              ),
                               headers: headers,
                               body: body,
                             );
@@ -446,13 +448,15 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                   try {
                     if (isEditing) {
                       await http.put(
-                        Uri.parse('$baseUrl/projects/${project['id']}'),
+                        Uri.parse(
+                          '$serverBaseUrl/api/projects/${project['id']}',
+                        ),
                         headers: headers,
                         body: body,
                       );
                     } else {
                       await http.post(
-                        Uri.parse('$baseUrl/projects'),
+                        Uri.parse('$serverBaseUrl/api/projects'),
                         headers: headers,
                         body: body,
                       );
@@ -615,7 +619,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                                               await AuthService.getHeaders();
                                           await http.post(
                                             Uri.parse(
-                                              '$baseUrl/projects/${project['id']}/mark-template',
+                                              '$serverBaseUrl/api/projects/${project['id']}/mark-template',
                                             ),
                                             headers: headers,
                                           );

@@ -8,6 +8,7 @@ import 'package:task_frontend/main.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_navigation_bar.dart';
 import 'project_detail_screen.dart';
+import '../config/server_config.dart';
 
 class ArchivedProjectsScreen extends StatefulWidget {
   const ArchivedProjectsScreen({super.key});
@@ -19,7 +20,6 @@ class ArchivedProjectsScreen extends StatefulWidget {
 class _ArchivedProjectsScreenState extends State<ArchivedProjectsScreen> {
   List<dynamic> _archivedProjects = [];
   bool _isLoading = true;
-  final String baseUrl = apiBaseUrl;
 
   @override
   void initState() {
@@ -32,7 +32,7 @@ class _ArchivedProjectsScreenState extends State<ArchivedProjectsScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/projects/archived/list'),
+        Uri.parse('$serverBaseUrl/api/projects/archived/list'),
         headers: headers,
       );
 

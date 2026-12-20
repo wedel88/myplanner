@@ -19,7 +19,16 @@ class Attachment extends Model
         'user_id',
         'file_name',
         'file_path',
+        'mime_type',
+        'file_size',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'file_size' => 'integer',
+        ];
+    }
 
     public function project()
     {

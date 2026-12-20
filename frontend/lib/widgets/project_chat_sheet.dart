@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
-import 'package:web/web.dart' as web;
 
-import '../main.dart';
+import 'attachment_download.dart';
+
+import '../config/server_config.dart';
 import '../services/auth_service.dart';
 
 class ChatSheet extends StatefulWidget {
@@ -64,7 +65,7 @@ class _ChatSheetState extends State<ChatSheet> {
     if (showLoader && mounted) setState(() => _isLoading = true);
 
     final url = Uri.parse(
-      '$apiBaseUrl/comments?commentable_type=${widget.targetType}&commentable_id=${widget.targetId}',
+      '$serverBaseUrl/api/comments?commentable_type=${widget.targetType}&commentable_id=${widget.targetId}',
     );
 
     try {
@@ -118,7 +119,7 @@ class _ChatSheetState extends State<ChatSheet> {
 
       var request = http.MultipartRequest(
         'POST',
-        Uri.parse('$apiBaseUrl/comments'),
+        Uri.parse('$serverBaseUrl/api/comments'),
       );
       request.headers.addAll(headers);
 
@@ -183,7 +184,7 @@ class _ChatSheetState extends State<ChatSheet> {
     );
 
     if (confirm == true && comment['id'] != null) {
-      final url = Uri.parse('$apiBaseUrl/comments/${comment['id']}');
+      final url = Uri.parse('$serverBaseUrl/api/comments/${comment['id']}');
       try {
         final headers = await AuthService.getHeaders();
         final response = await http.put(
@@ -202,7 +203,7 @@ class _ChatSheetState extends State<ChatSheet> {
   }
 
   Future<void> _deleteComment(int commentId) async {
-    final url = Uri.parse('$apiBaseUrl/comments/$commentId');
+    final url = Uri.parse('$serverBaseUrl/api/comments/$commentId');
     try {
       final headers = await AuthService.getHeaders();
       if (!mounted) return;
@@ -332,7 +333,7 @@ class _ChatSheetState extends State<ChatSheet> {
         final avatarUrl = cleanedAvatarPath.isNotEmpty
             ? (cleanedAvatarPath.startsWith('http')
                   ? cleanedAvatarPath
-                  : '$apiBaseUrl/$cleanedAvatarPath')
+                  : '$serverBaseUrl/api/$cleanedAvatarPath')
             : null;
 
         List attachmentsList = [];
@@ -457,11 +458,11 @@ class _ChatSheetState extends State<ChatSheet> {
                         return Padding(
                           padding: const EdgeInsets.only(top: 4.0),
                           child: InkWell(
-                            onTap: () {
-                              final fileUrl =
-                                  '$storageBaseUrl/${att['file_path']}';
-                              web.window.open(fileUrl, '_blank');
-                            },
+                            onTap: () => downloadAttachment(
+                              context,
+                              att['id'] as int,
+                              (att['file_name'] ?? 'Datei').toString(),
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,

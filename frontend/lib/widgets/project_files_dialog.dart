@@ -2,9 +2,10 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
-import 'package:web/web.dart' as web;
 
-import '../main.dart';
+import 'attachment_download.dart';
+
+import '../config/server_config.dart';
 import '../services/auth_service.dart';
 
 class ProjectFilesDialog extends StatefulWidget {
@@ -37,7 +38,9 @@ class _ProjectFilesDialogState extends State<ProjectFilesDialog> {
     if (!mounted) return;
     setState(() => _isLoading = true);
 
-    final url = Uri.parse('$apiBaseUrl/projects/${widget.projectId}/files');
+    final url = Uri.parse(
+      '$serverBaseUrl/api/projects/${widget.projectId}/files',
+    );
     debugPrint('Lade Dateien von: $url');
 
     try {
@@ -88,7 +91,7 @@ class _ProjectFilesDialogState extends State<ProjectFilesDialog> {
     );
 
     if (confirm == true) {
-      final url = Uri.parse('$apiBaseUrl/attachments/$fileId');
+      final url = Uri.parse('$serverBaseUrl/api/attachments/$fileId');
       try {
         final headers = await AuthService.getHeaders();
         final response = await http.delete(url, headers: headers);
@@ -136,7 +139,7 @@ class _ProjectFilesDialogState extends State<ProjectFilesDialog> {
         final headers = await AuthService.getHeaders();
         for (var id in _selectedFileIds) {
           await http.delete(
-            Uri.parse('$apiBaseUrl/attachments/$id'),
+            Uri.parse('$serverBaseUrl/api/attachments/$id'),
             headers: headers,
           );
         }
@@ -194,7 +197,6 @@ class _ProjectFilesDialogState extends State<ProjectFilesDialog> {
                   final file = _files[index];
                   final fileId = file['id'];
                   final fileName = file['file_name'] ?? 'Unbekannte Datei';
-                  final filePath = file['file_path'] ?? '';
                   final isTaskFile = file['task_id'] != null;
                   final ownerName = file['user']?['name'] ?? 'Unbekannt';
                   final isSelected = _selectedFileIds.contains(fileId);
@@ -252,10 +254,8 @@ class _ProjectFilesDialogState extends State<ProjectFilesDialog> {
                             size: 20,
                           ),
                           tooltip: 'Herunterladen',
-                          onPressed: () {
-                            final fileUrl = '$storageBaseUrl/$filePath';
-                            web.window.open(fileUrl, '_blank');
-                          },
+                          onPressed: () =>
+                              downloadAttachment(context, fileId, fileName),
                         ),
                         IconButton(
                           icon: const Icon(

@@ -81,16 +81,30 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
 
     // Attachments
-    // Task-Anhänge
-    Route::post('/tasks/{task}/attachments', [AttachmentController::class, 'storeForTask']);
+    Route::post('/tasks/{task}/attachments', [
+        AttachmentController::class,
+        'storeForTask',
+    ]);
 
-    // Projekt-Anhänge (NEU)
-    Route::post('/projects/{project}/attachments', [AttachmentController::class, 'storeForProject']);
+    Route::post('/projects/{project}/attachments', [
+        AttachmentController::class,
+        'storeForProject',
+    ]);
 
-    // Universelles Löschen über die Attachment-ID
-    Route::delete('/attachments/{attachment}', [AttachmentController::class, 'destroy']);
-    Route::get('/projects/{projectId}/files', [ProjectController::class, 'projectFiles']);
-    Route::delete('/attachments/{id}', [ProjectController::class, 'destroyAttachment']);
+    Route::get('/attachments/{attachment}/download', [
+        AttachmentController::class,
+        'download',
+    ]);
+
+    Route::delete('/attachments/{attachment}', [
+        AttachmentController::class,
+        'destroy',
+    ]);
+
+    Route::get('/projects/{projectId}/files', [
+        ProjectController::class,
+        'projectFiles',
+    ]);
 
     // Groups – sauber
     Route::get('/groups/{group}/members', [GroupController::class, 'getMembers']);

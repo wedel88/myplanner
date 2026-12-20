@@ -5,11 +5,10 @@ import 'package:http/http.dart' as http;
 
 import '../services/auth_service.dart';
 import '../widgets/app_navigation_bar.dart';
+import '../config/server_config.dart';
 
 class GroupManagementScreen extends StatefulWidget {
-  final String apiBaseUrl;
-
-  const GroupManagementScreen({super.key, required this.apiBaseUrl});
+  const GroupManagementScreen({super.key});
 
   @override
   State<GroupManagementScreen> createState() => _GroupManagementScreenState();
@@ -49,7 +48,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/groups'),
+        Uri.parse('$serverBaseUrl/api/groups'),
         headers: headers,
       );
 
@@ -86,7 +85,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/groups/$groupId'),
+        Uri.parse('$serverBaseUrl/api/groups/$groupId'),
         headers: headers,
       );
 
@@ -153,7 +152,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       final groupId = _selectedGroup!['id'];
 
       final response = await http.put(
-        Uri.parse('${widget.apiBaseUrl}/groups/$groupId/members/$userId'),
+        Uri.parse('$serverBaseUrl/api/groups/$groupId/members/$userId'),
         headers: headers,
         body: jsonEncode({'role': newRole}),
       );
@@ -190,7 +189,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       final groupId = _selectedGroup!['id'];
 
       final response = await http.delete(
-        Uri.parse('${widget.apiBaseUrl}/groups/$groupId/members/$userId'),
+        Uri.parse('$serverBaseUrl/api/groups/$groupId/members/$userId'),
         headers: headers,
       );
 
@@ -222,7 +221,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/groups/available-projects'),
+        Uri.parse('$serverBaseUrl/api/groups/available-projects'),
         headers: headers,
       );
 
@@ -303,7 +302,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       final headers = await AuthService.getHeaders();
       final response = await http.post(
         Uri.parse(
-          '${widget.apiBaseUrl}/groups/${_selectedGroup!['id']}/projects/assign',
+          '$serverBaseUrl/api/groups/${_selectedGroup!['id']}/projects/assign',
         ),
         headers: headers,
         body: jsonEncode({'project_id': projectId}),
@@ -352,7 +351,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       final headers = await AuthService.getHeaders();
       final response = await http.delete(
         Uri.parse(
-          '${widget.apiBaseUrl}/groups/${_selectedGroup!['id']}/projects/$projectId',
+          '$serverBaseUrl/api/groups/${_selectedGroup!['id']}/projects/$projectId',
         ),
         headers: headers,
       );
@@ -432,7 +431,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
               try {
                 final headers = await AuthService.getHeaders();
                 final response = await http.post(
-                  Uri.parse('${widget.apiBaseUrl}/groups'),
+                  Uri.parse('$serverBaseUrl/api/groups'),
                   headers: headers,
                   body: jsonEncode({
                     'name': nameController.text.trim(),
@@ -469,10 +468,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) => InviteMemberDialog(
-        groupId: _selectedGroup!['id'],
-        apiBaseUrl: widget.apiBaseUrl,
-      ),
+      builder: (context) => InviteMemberDialog(groupId: _selectedGroup!['id']),
     );
 
     if (!mounted) return; // <--- Hinzugefügt
@@ -879,13 +875,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
 // ==================== INVITE MEMBER DIALOG ====================
 class InviteMemberDialog extends StatefulWidget {
   final int groupId;
-  final String apiBaseUrl;
 
-  const InviteMemberDialog({
-    super.key,
-    required this.groupId,
-    required this.apiBaseUrl,
-  });
+  const InviteMemberDialog({super.key, required this.groupId});
 
   @override
   State<InviteMemberDialog> createState() => _InviteMemberDialogState();
@@ -911,7 +902,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
     try {
       final headers = await AuthService.getHeaders();
       final response = await http.post(
-        Uri.parse('${widget.apiBaseUrl}/groups/${widget.groupId}/members'),
+        Uri.parse('$serverBaseUrl/api/groups/${widget.groupId}/members'),
         headers: headers,
         body: jsonEncode({'email': email, 'role': _selectedRole}),
       );
