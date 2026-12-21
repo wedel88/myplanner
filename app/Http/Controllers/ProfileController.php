@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -52,18 +56,82 @@ class ProfileController extends Controller
     public function updateAvatar(Request $request)
     {
         $request->validate([
-            'avatar' => 'required|image|max:2048', // max 2MB
+            'avatar' => [
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+                'dimensions:max_width=4096,max_height=4096',
+            ],
         ]);
 
-        $path = $request->file('avatar')->store('avatars', 'public');
-
         $user = $request->user();
-        $user->avatar = $path;
-        $user->save();
+        $oldAvatar = $user->avatar;
+
+        $disk = Storage::disk('avatars');
+
+        $path = $request->file('avatar')->store(
+            'avatars',
+            'avatars'
+        );
+
+        if ($path === false) {
+            throw new RuntimeException(
+                'Profilbild konnte nicht gespeichert werden.'
+            );
+        }
+
+        try {
+            $user->avatar = $path;
+            $user->save();
+        } catch (Throwable $exception) {
+            $disk->delete($path);
+
+            throw $exception;
+        }
+
+        if (
+            is_string($oldAvatar)
+            && $oldAvatar !== $path
+            && preg_match(
+                '/\Aavatars\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)\z/i',
+                $oldAvatar
+            )
+        ) {
+            $disk->delete($oldAvatar);
+        }
 
         return response()->json([
             'message' => 'Avatar erfolgreich aktualisiert',
             'avatar' => $path,
+        ]);
+    }
+
+    public function showAvatar(string $filename)
+    {
+        $path = 'avatars/'.$filename;
+
+        abort_unless(
+            User::where('avatar', $path)->exists(),
+            404
+        );
+
+        $disk = Storage::disk('avatars');
+
+        abort_unless($disk->exists($path), 404);
+
+        $mimeType = $disk->mimeType($path);
+
+        abort_unless(in_array($mimeType, [
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+        ], true), 404);
+
+        return response($disk->get($path), 200, [
+            'Content-Type' => $mimeType,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 }

@@ -65,6 +65,12 @@ return [
             'visibility' => 'private',
             'throw' => true,
         ],
+        'avatars' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
 
     ],
 

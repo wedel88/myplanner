@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../config/server_config.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_navigation_bar.dart';
+import '../widgets/authenticated_avatar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -201,8 +202,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       imageQuality: 90,
     );
 
-    if (pickedFile == null) return;
+    if (pickedFile == null || !mounted) return;
+
     final bytes = await pickedFile.readAsBytes();
+
+    if (!mounted) return;
+
     await _uploadAvatarBytes(bytes);
   }
 
@@ -233,7 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _fetchUserData();
+        await _fetchUserData();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -243,6 +248,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Verbindungsfehler: $e'),
@@ -304,10 +311,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final bool isDesktop = MediaQuery.of(context).size.width > 800;
 
-    final userAvatarUrl = _userData['avatar'] != null
-        ? '$serverBaseUrl/api/${_userData['avatar']}'
-        : null;
-
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: const AppNavigationBar(currentRoute: '/profile'),
@@ -344,28 +347,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   color: Colors.blue,
                                   width: 3,
                                 ),
-                                color: Colors
-                                    .grey
-                                    .shade200, // Hintergrundfarbe für das Icon
-                                image:
-                                    (userAvatarUrl != null &&
-                                        userAvatarUrl.isNotEmpty)
-                                    ? DecorationImage(
-                                        fit: BoxFit.cover,
-                                        image: NetworkImage(userAvatarUrl),
-                                      )
-                                    : null, // Wenn kein Bild da ist, bleibt der Hintergrund grau
                               ),
-                              // Wenn kein Bild da ist, zeigen wir das Personen-Icon
-                              child:
-                                  (userAvatarUrl == null ||
-                                      userAvatarUrl.isEmpty)
-                                  ? Icon(
-                                      Icons.person,
-                                      size: 60,
-                                      color: Colors.grey.shade500,
-                                    )
-                                  : null,
+                              child: AuthenticatedAvatar(
+                                avatarPath: _userData['avatar'] as String?,
+                                radius: 57,
+                                backgroundColor: Colors.grey.shade200,
+                                iconColor: Colors.grey.shade500,
+                                iconSize: 60,
+                              ),
                             ),
                             // Kamera-Icon zum Bearbeiten / Hochladen
                             Positioned(

@@ -11,28 +11,12 @@ use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route; //
-use Illuminate\Support\Facades\Storage;
 
 // ==========================================
 // ÖFFENTLICHE ROUTEN (Kein Login nötig)
 // ==========================================
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
-
-// profilbild
-// Öffentliche Route für Avatars mit Dateiendungen (.jpg, .png etc.)
-Route::get('/avatars/{filename}', function ($filename) {
-    $path = 'avatars/'.$filename;
-
-    if (! Storage::disk('public')->exists($path)) {
-        abort(404);
-    }
-
-    $file = Storage::disk('public')->get($path);
-    $type = Storage::disk('public')->mimeType($path);
-
-    return response($file, 200)->header('Content-Type', $type);
-})->where('filename', '.*'); // 👈 WICHTIG: Erlaubt Punkte und Dateiendungen im Parameter!
 
 // ==========================================
 // GESCHÜTZTE ROUTEN (Nur mit Token)
@@ -41,7 +25,28 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // User-Auth
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', [AuthController::class, 'me']);
+
+    // Avatar
+    // Profile
+    Route::get('/me', [ProfileController::class, 'show']);
+
+    Route::post('/profile/avatar', [
+        ProfileController::class,
+        'updateAvatar',
+    ]);
+
+    Route::get('/avatars/{filename}', [
+        ProfileController::class,
+        'showAvatar',
+    ])->where(
+        'filename',
+        '[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)'
+    );
+
+    Route::put('/profile', [
+        ProfileController::class,
+        'update',
+    ]);
 
     // Projekte
     Route::apiResource('projects', ProjectController::class);

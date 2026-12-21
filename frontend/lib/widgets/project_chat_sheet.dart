@@ -9,6 +9,7 @@ import 'attachment_download.dart';
 
 import '../config/server_config.dart';
 import '../services/auth_service.dart';
+import 'authenticated_avatar.dart';
 
 class ChatSheet extends StatefulWidget {
   final int targetId;
@@ -93,15 +94,14 @@ class _ChatSheetState extends State<ChatSheet> {
   // Import bleibt gleich: import 'package:file_picker/file_picker.dart';
 
   Future<void> _pickChatFile() async {
-    // 1. Neue API: Direkt eine Liste von PlatformFile zurück
     final List<PlatformFile> files = await FilePicker.pickFiles();
 
-    if (files.isEmpty) return;
+    if (files.isEmpty || !mounted) return;
 
     final file = files.first;
+    final Uint8List fileBytes = await file.readAsBytes();
 
-    // 2. Bytes asynchron über die neue Methode lesen
-    final Uint8List? fileBytes = await file.readAsBytes();
+    if (!mounted) return;
 
     setState(() {
       _selectedFile = file;
@@ -327,14 +327,7 @@ class _ChatSheetState extends State<ChatSheet> {
             : '';
 
         final isMyComment = comment['user_id'] == _currentUserId;
-        final rawAvatarPath = comment['user']?['avatar'] ?? '';
-        final cleanedAvatarPath = rawAvatarPath.replaceAll(r'\/', '/');
-
-        final avatarUrl = cleanedAvatarPath.isNotEmpty
-            ? (cleanedAvatarPath.startsWith('http')
-                  ? cleanedAvatarPath
-                  : '$serverBaseUrl/api/$cleanedAvatarPath')
-            : null;
+        final avatarPath = comment['user']?['avatar'] as String?;
 
         List attachmentsList = [];
         if (comment['attachments'] is List) {
@@ -350,19 +343,12 @@ class _ChatSheetState extends State<ChatSheet> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
+                  AuthenticatedAvatar(
+                    avatarPath: avatarPath,
                     radius: 14,
                     backgroundColor: Colors.blueGrey.shade200,
-                    backgroundImage: avatarUrl != null
-                        ? NetworkImage(avatarUrl)
-                        : null,
-                    child: avatarUrl == null
-                        ? const Icon(
-                            Icons.person,
-                            size: 16,
-                            color: Colors.white,
-                          )
-                        : null,
+                    iconColor: Colors.white,
+                    iconSize: 16,
                   ),
                   const SizedBox(width: 8),
                   Text(
