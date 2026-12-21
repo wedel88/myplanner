@@ -1,4 +1,18 @@
 # MyPlanner – Development Roadmap
+**Last updated: December 21, 2026**
+
+## Current Development Status
+
+- Current focus: Phase 1 – Security and Authorization
+- Latest completed milestone: Attachment and avatar security
+- Next milestone: Dashboard authorization
+- Backend test suite: 292 passing tests, 1,063 assertions
+- Latest verified implementation commit: `b1c146a`
+- Development platform: Debian with Laravel and Flutter Web
+- Android and iOS builds remain pending
+
+Completed checklist items describe the implemented and tested
+scope, not a complete independent security audit.
 
 ## Vision
 
@@ -40,11 +54,17 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Install Composer and Git
 - [x] Create project directory and permissions
 - [x] Clone GitHub repository
-- [ ] Verify application database and dedicated database user
-- [ ] Configure Nginx
+- [x] Verify application database and dedicated database user
+- [x] Configure Nginx
 - [ ] Configure Laravel scheduler
-- [ ] Configure Samba
-- [ ] Connect Windows development environment
+- [x] Configure Samba
+- [x] Connect Windows development environment
+- [x] Install Flutter SDK on Debian
+- [x] Configure remote Flutter Web development
+- [x] Verify backend connectivity from Flutter Web
+- [x] Establish Debian as the primary development environment
+- [x] Configure dedicated database credentials
+- [x] Configure restricted application filesystem permissions
 
 ### Repository
 
@@ -63,14 +83,21 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Remove generated Flutter files from version control
 - [x] Remove unused native desktop platform scaffolding
 - [ ] Update README.md
-- [ ] Create ROADMAP.md
-- [ ] Update environment configuration template
-- [ ] Install backend dependencies
-- [ ] Configure Laravel environment
-- [ ] Run database migrations
-- [ ] Verify demo data seeding
-- [ ] Run initial automated tests
-- [ ] Review and commit repository cleanup
+- [x] Create ROADMAP.md
+- [x] Update environment configuration template
+- [x] Install backend dependencies
+- [x] Configure Laravel environment
+- [x] Run database migrations
+- [x] Verify demo data seeding
+- [x] Run initial automated tests
+- [x] Review and commit repository cleanup
+- [x] Consolidate database migrations for fresh installations
+- [x] Create fictional demonstration data
+- [x] Restrict demo seeding to development and testing
+- [x] Configure isolated SQLite test databases
+- [x] Clean generated files from repository history
+- [x] Scan repository history for exposed secrets
+- [x] Synchronize cleaned repository with the main branch
 
 ### Completion Criteria
 
@@ -85,7 +112,7 @@ This roadmap describes planned development rather than guaranteed release dates.
 
 ## Phase 1 – Security and Authorization
 
-**Status: Planned – highest priority**
+**Status: In progress – highest priority**
 
 ### Authentication
 
@@ -95,35 +122,66 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Review frontend token storage
 - [ ] Implement appropriate authentication rate limits
 - [ ] Review logout behavior
+- [x] Correct frontend logout token handling
+- [ ] Verify server-side token revocation during logout
+- [ ] Verify expired and revoked token handling
+- [ ] Review secure token storage for native mobile platforms
 
 ### Authorization
 
-- [ ] Define a consistent role and permission matrix
-- [ ] Separate personal and group project permissions
-- [ ] Implement centralized Laravel Policies and Gates
-- [ ] Secure group management
-- [ ] Secure member invitations and removal
-- [ ] Prevent unauthorized role changes
-- [ ] Prevent privilege escalation
-- [ ] Protect the last group administrator
-- [ ] Secure project management
-- [ ] Secure Kanban column management
-- [ ] Secure task and subtask operations
-- [ ] Validate task and project assignments
-- [ ] Prevent unauthorized cross-group access
-- [ ] Prevent unauthorized cross-project access
-- [ ] Secure comments and discussions
-- [ ] Secure project templates and archived projects
+- [x] Define a consistent role and permission matrix
+- [x] Separate personal and group project permissions
+- [x] Implement centralized Laravel Policies and Gates
+- [x] Secure group management
+- [x] Secure member invitations and removal
+- [x] Prevent unauthorized role changes
+- [x] Prevent privilege escalation
+- [x] Protect the last group administrator
+- [x] Secure project management
+- [x] Secure Kanban column management
+- [x] Secure task and subtask operations
+- [x] Validate task and project assignments
+- [x] Prevent unauthorized cross-group access
+- [x] Prevent unauthorized cross-project access
+- [x] Secure comments and discussions
+- [x] Secure project templates and archived projects
+- [x] Restrict resource queries to authorized projects
+- [x] Enforce task status permissions
+- [x] Prevent unauthorized task reassignment
+- [x] Protect Kanban moves against status permission bypasses
+- [x] Restrict comment editing and deletion to authorized authors
+- [x] Revoke resource access after membership removal
+- [ ] Review remaining task lifecycle authorization side effects
+- [ ] Align frontend action visibility with backend permissions
 
 ### Files and Avatars
 
-- [ ] Review existing public file storage
-- [ ] Move private attachments to protected storage
-- [ ] Implement authorized file downloads
-- [ ] Implement authorized avatar access
+- [x] Review existing public file storage
+- [x] Move private attachments to protected storage
+- [x] Implement authorized file downloads
+- [x] Implement authorized avatar access
 - [ ] Validate upload size and file types
-- [ ] Prevent unauthorized file deletion
+- [x] Prevent unauthorized file deletion
 - [ ] Review file handling across web and mobile
+- [x] Move existing project, task and comment attachments to private storage
+- [x] Move existing avatars to private storage
+- [x] Protect attachment downloads with Laravel Sanctum
+- [x] Protect avatar uploads and downloads with Laravel Sanctum
+- [x] Introduce a configurable attachment upload limit of 20 MiB
+- [x] Store attachment MIME type and file size metadata
+- [x] Validate avatar file types, size and image dimensions
+- [x] Restrict avatar updates to the authenticated user
+- [x] Remove replaced avatar files
+- [x] Prevent access to unassigned avatar files
+- [x] Prevent avatar access outside the permitted directory
+- [x] Disable public access to existing private files
+- [x] Verify authenticated attachment downloads in Flutter Web
+- [x] Verify authenticated avatar display in Flutter Web
+- [ ] Review avatar visibility between unrelated authenticated users
+- [ ] Review concurrent avatar replacement and orphaned file cleanup
+- [ ] Review attachment cleanup after parent resource deletion
+- [ ] Review remaining public storage symlink requirements
+- [ ] Review file content validation for general attachments
 
 ### API and Infrastructure
 
@@ -133,19 +191,48 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Review error responses and sensitive logging
 - [ ] Review CORS configuration
 - [ ] Review HTTPS requirements
-- [ ] Verify database isolation
+- [x] Verify database isolation
 - [ ] Review server and filesystem permissions
 - [ ] Review dependency security regularly
+- [x] Introduce centralized attachment storage configuration
+- [x] Return JSON authentication errors for API requests
+- [x] Protect private file responses against MIME sniffing
+- [x] Disable caching of protected file responses
+- [ ] Complete API route and request validation review
 
 ### Security Tests
 
 - [ ] Authentication tests
-- [ ] Group authorization tests
-- [ ] Project authorization tests
-- [ ] Task authorization tests
-- [ ] Attachment authorization tests
-- [ ] Privilege escalation tests
-- [ ] Cross-group and cross-project isolation tests
+- [x] Group authorization tests
+- [x] Project authorization tests
+- [x] Task authorization tests
+- [x] Attachment authorization tests
+- [x] Privilege escalation tests
+- [x] Cross-group and cross-project isolation tests
+- [x] Container authorization tests
+- [x] Subtask authorization tests
+- [x] Comment authorization tests
+- [x] Avatar security tests
+- [x] Attachment upload validation tests
+- [x] Avatar upload validation tests
+- [x] Revoked membership access tests
+- [x] Verify full backend regression suite after authorization changes
+- [ ] Dashboard authorization tests
+- [ ] Task lifecycle security regression tests
+### Dashboard Authorization
+
+**Status: Next milestone**
+
+- [ ] Review all dashboard API endpoints
+- [ ] Restrict dashboard queries to authorized projects
+- [ ] Restrict task statistics to authorized resources
+- [ ] Restrict agenda and deadline data to authorized resources
+- [ ] Prevent information leakage through aggregated statistics
+- [ ] Validate dashboard filters and requested identifiers
+- [ ] Verify access after group membership removal
+- [ ] Review archived project and template visibility
+- [ ] Review database writes triggered by dashboard requests
+- [ ] Add automated dashboard authorization tests
 
 ### Completion Criteria
 
@@ -178,18 +265,25 @@ This roadmap describes planned development rather than guaranteed release dates.
 
 ## Phase 2 – Cross-platform Modernization
 
-**Status: Planned**
+**Status: In progress – initial shared architecture improvements**
 
 ### Shared Flutter Architecture
 
 - [ ] Review existing Flutter dependencies
 - [ ] Remove unnecessary dependencies
 - [ ] Review platform-specific code
-- [ ] Replace browser-only file handling where necessary
-- [ ] Introduce centralized API configuration
-- [ ] Remove hardcoded server addresses
+- [x] Replace browser-only file handling where necessary
+- [x] Introduce centralized API configuration
+- [x] Remove hardcoded server addresses
 - [ ] Review authentication storage across platforms
 - [ ] Improve network error handling
+- [x] Introduce authenticated attachment download service
+- [x] Replace browser-specific attachment download calls
+- [x] Introduce authenticated avatar loading service
+- [x] Introduce reusable authenticated avatar widget
+- [ ] Review asynchronous widget lifecycle handling
+- [ ] Prevent duplicate upload and submission requests
+- [ ] Introduce authenticated image caching with proper invalidation
 
 ### Android
 
@@ -212,6 +306,9 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Review responsive browser layouts
 - [ ] Verify file handling and authentication
 - [ ] Verify production web build
+- [x] Verify Flutter Web development build on Debian
+- [x] Verify protected attachment downloads in the browser
+- [x] Verify avatar uploads and authenticated image display
 
 ### iOS
 
@@ -220,6 +317,18 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Review required permissions
 - [ ] Configure iOS builds when macOS and Xcode are available
 - [ ] Test on iOS devices
+### Cross-platform Avatar Processing
+
+- [ ] Introduce interactive avatar cropping
+- [ ] Allow manual image positioning and zoom
+- [ ] Use a square crop with circular avatar presentation
+- [ ] Standardize avatar output dimensions
+- [ ] Evaluate JPEG and WebP as normalized output formats
+- [ ] Evaluate HEIC and HEIF input compatibility
+- [ ] Normalize image orientation
+- [ ] Remove unnecessary image metadata
+- [ ] Verify image processing on Web and Android
+- [ ] Preserve future iOS compatibility
 
 ### Completion Criteria
 
@@ -278,6 +387,10 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Separate task workflow status from scheduling status
 - [ ] Remove automatic task closure when deadlines are exceeded
 - [ ] Review and remove unintended database writes during task retrieval
+- [x] Remove global overdue task updates from the task index endpoint
+- [ ] Move automatic planned-start transitions to scheduled processing
+- [ ] Preserve automatic transition to in-progress at the planned start time
+- [ ] Ensure task retrieval does not modify workflow status
 - [ ] Display overdue tasks without changing their workflow status
 - [ ] Distinguish planned schedule delays from missed deadlines
 - [ ] Introduce configurable upcoming deadline indicators
@@ -292,11 +405,32 @@ This roadmap describes planned development rather than guaranteed release dates.
 
 ### Collaboration
 
-- [ ] Fix avatar display issues
+- [x] Fix avatar display issues
 - [ ] Improve comment presentation
 - [ ] Add indicators for new comments
 - [ ] Improve project and task discussions
 - [ ] Improve attachment handling
+- [ ] Add protected inline image previews
+- [ ] Add protected PDF previews
+- [ ] Improve attachment metadata presentation
+- [ ] Display upload progress and meaningful upload errors
+- [ ] Align attachment actions with backend permissions
+### Automatic Refresh and Real-time Synchronization
+
+- [ ] Introduce centralized background refresh handling
+- [ ] Refresh affected views after successful data mutations
+- [ ] Synchronize changes between authenticated clients
+- [ ] Evaluate authenticated real-time communication
+- [ ] Enforce authorization for real-time subscriptions
+- [ ] Update project and Kanban views automatically
+- [ ] Update tasks and subtasks automatically
+- [ ] Update comments and attachments automatically
+- [ ] Update dashboard statistics automatically
+- [ ] Preserve scroll positions and unsaved user input
+- [ ] Avoid unnecessary full-screen loading indicators
+- [ ] Handle connection loss and automatic reconnection
+- [ ] Prevent duplicate events and unnecessary API requests
+- [ ] Verify synchronization across Web and Android
 
 ### Dashboard
 
@@ -412,6 +546,12 @@ AI functionality must remain optional. MyPlanner must remain fully usable withou
 ### Testing
 
 - [ ] Expand Laravel feature tests
+- [x] Establish automated backend regression testing
+- [x] Verify database migrations and demo data
+- [x] Verify group, project and container authorization
+- [x] Verify task, subtask and comment authorization
+- [x] Verify attachment and avatar security
+- [x] Reach 292 passing backend tests with 1,063 assertions
 - [ ] Expand Laravel unit tests
 - [ ] Add MariaDB-specific integration tests
 - [ ] Add Flutter unit tests
