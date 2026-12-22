@@ -1,13 +1,13 @@
 # MyPlanner – Development Roadmap
-**Last updated: December 21, 2026**
+**Last updated: December 22, 2026**
 
 ## Current Development Status
 
 - Current focus: Phase 1 – Security and Authorization
-- Latest completed milestone: Attachment and avatar security
-- Next milestone: Dashboard authorization
-- Backend test suite: 292 passing tests, 1,063 assertions
-- Latest verified implementation commit: `b1c146a`
+- Latest completed milestone: Dashboard authorization
+- Resource authorization milestones: 8 of 8 completed
+- Next milestone: Authentication and token security
+- Backend test suite: 322 passing tests, 1,180 assertions
 - Development platform: Debian with Laravel and Flutter Web
 - Android and iOS builds remain pending
 
@@ -217,22 +217,29 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Avatar upload validation tests
 - [x] Revoked membership access tests
 - [x] Verify full backend regression suite after authorization changes
-- [ ] Dashboard authorization tests
+- [x] Dashboard authorization tests
 - [ ] Task lifecycle security regression tests
 ### Dashboard Authorization
 
-**Status: Next milestone**
+**Status: Completed – resource authorization scope**
 
-- [ ] Review all dashboard API endpoints
-- [ ] Restrict dashboard queries to authorized projects
-- [ ] Restrict task statistics to authorized resources
-- [ ] Restrict agenda and deadline data to authorized resources
-- [ ] Prevent information leakage through aggregated statistics
-- [ ] Validate dashboard filters and requested identifiers
-- [ ] Verify access after group membership removal
+- [x] Review all dashboard API endpoints
+- [x] Restrict dashboard queries to authorized projects
+- [x] Restrict task statistics to authorized resources
+- [x] Restrict agenda and deadline data to authorized resources
+- [x] Prevent information leakage through aggregated statistics
+- [x] Validate chart range parameters
+- [x] Verify access after group membership removal
+- [x] Verify access after personal project sharing is revoked
+- [x] Prevent project ownership from bypassing group permissions
+- [x] Prevent direct project membership from bypassing group permissions
+- [x] Correct hourly chart aggregation
+- [x] Optimize chart database queries
+- [x] Add automated dashboard authorization tests
+- [x] Pass 30 dashboard tests with 117 assertions
 - [ ] Review archived project and template visibility
-- [ ] Review database writes triggered by dashboard requests
-- [ ] Add automated dashboard authorization tests
+- [ ] Remove database writes triggered by task retrieval
+- [ ] Introduce accurate task completion timestamps
 
 ### Completion Criteria
 
@@ -284,6 +291,10 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Review asynchronous widget lifecycle handling
 - [ ] Prevent duplicate upload and submission requests
 - [ ] Introduce authenticated image caching with proper invalidation
+- [x] Extract the roadmap dialog into a dedicated widget
+- [x] Separate dashboard and roadmap dialog responsibilities
+- [x] Replace deprecated color opacity methods in dashboard widgets
+- [x] Verify static analysis of modified dashboard and profile files
 
 ### Android
 
@@ -431,6 +442,10 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Handle connection loss and automatic reconnection
 - [ ] Prevent duplicate events and unnecessary API requests
 - [ ] Verify synchronization across Web and Android
+- [x] Prepare dashboard data loading for silent background refresh
+- [x] Reset dashboard filters when resource access is removed
+- [ ] Prevent overlapping background requests
+- [ ] Refresh data in already opened dialogs
 
 ### Dashboard
 
@@ -438,6 +453,9 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Correct inconsistent time-based chart data
 - [ ] Improve dashboard filtering
 - [ ] Improve deadline and agenda presentation
+- [x] Correct overlapping categories in the task distribution chart
+- [x] Align frontend and backend monthly chart periods
+- [x] Correct backend hourly chart calculations
 
 ### Locations and Geographic Features
 
@@ -551,7 +569,7 @@ AI functionality must remain optional. MyPlanner must remain fully usable withou
 - [x] Verify group, project and container authorization
 - [x] Verify task, subtask and comment authorization
 - [x] Verify attachment and avatar security
-- [x] Reach 292 passing backend tests with 1,063 assertions
+- [x] Reach 322 passing backend tests with 1,180 assertions
 - [ ] Expand Laravel unit tests
 - [ ] Add MariaDB-specific integration tests
 - [ ] Add Flutter unit tests

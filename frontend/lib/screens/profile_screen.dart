@@ -281,7 +281,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : null,
         filled: true,
         fillColor: enabled
-            ? Colors.grey.withOpacity(0.04)
+            ? Colors.grey.withValues(alpha: 0.04)
             : Colors.grey.shade100,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,

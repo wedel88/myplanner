@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\Task;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class DashboardController extends Controller
 {
@@ -13,130 +14,139 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        // 1. Alle Projekte des Users (eigene + geteilte + Gruppen-Projekte)
-        $projects = Project::where(function ($query) use ($user) {
-            // Eigene Projekte
-            $query->where('user_id', $user->id)
-                // Direkte Projektmitgliedschaft
-                ->orWhereHas('users', function ($q) use ($user) {
-                    $q->where('users.id', $user->id);
-                })
-                // NEU: Über die Gruppe verknüpft
-                ->orWhereHas('group', function ($q) use ($user) {
-                    $q->whereHas('users', function ($subQuery) use ($user) {
-                        $subQuery->where('users.id', $user->id);
-                    });
-                });
-        })->with('group')->get();
+        $projects = Project::accessibleBy($user)
+            ->with('group')
+            ->get();
 
-        // 2. Alle Gruppen des Users für den Filter laden
         $groups = $user->groups()->get();
 
-        // 3. Die Aufgaben laden (inklusive der Projekte, die über die Gruppe geteilt sind)
-        $tasks = Task::whereHas('container.project', function ($query) use ($user) {
-            $query->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id) // Eigene Projekte
-                    ->orWhereHas('users', function ($subQ) use ($user) {
-                        $subQ->where('users.id', $user->id); // Direkte Mitgliedschaft
-                    })
-                    ->orWhereHas('group', function ($subQ) use ($user) {
-                        $subQ->whereHas('users', function ($groupUserQ) use ($user) {
-                            $groupUserQ->where('users.id', $user->id); // Über die Gruppe
-                        });
-                    });
-            });
-        })
+        $tasks = Task::accessibleBy($user)
             ->with([
                 'container.project.group',
                 'subtasks',
                 'assignedUser',
             ])
-            ->orderBy('due_at', 'asc')
+            ->orderBy('due_at')
             ->get();
 
-        // 4. Statistiken berechnen (wie gehabt)
         $now = Carbon::now();
+
         $stats = [
             'total' => $tasks->count(),
-            'completed' => $tasks->where('status', 'completed')->count(),
-            'pending' => $tasks->where('status', '!=', 'completed')->count(),
-            'overdue' => $tasks->filter(function ($task) {
-                return $task->status != 'completed' && $task->due_at && Carbon::parse($task->due_at)->isPast();
+
+            'completed' => $tasks
+                ->where('status', 'completed')
+                ->count(),
+
+            'pending' => $tasks
+                ->where('status', '!=', 'completed')
+                ->count(),
+
+            'overdue' => $tasks->filter(function ($task) use ($now) {
+                return $task->status !== 'completed'
+                    && $task->due_at
+                    && Carbon::parse($task->due_at)->lt($now);
             })->count(),
-            'completed_today' => $tasks->filter(function ($task) {
-                return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->isToday();
+
+            'completed_today' => $tasks->filter(function ($task) use ($now) {
+                return $task->status === 'completed'
+                    && $task->updated_at
+                    && Carbon::parse($task->updated_at)->isSameDay($now);
             })->count(),
+
             'completed_week' => $tasks->filter(function ($task) use ($now) {
-                return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->gte($now->copy()->subDays(7));
+                return $task->status === 'completed'
+                    && $task->updated_at
+                    && Carbon::parse($task->updated_at)
+                        ->gte($now->copy()->subDays(6)->startOfDay())
+                    && Carbon::parse($task->updated_at)->lte($now);
             })->count(),
-            'completed_month' => $tasks->filter(function ($task) {
-                return $task->status === 'completed' && $task->updated_at && Carbon::parse($task->updated_at)->isCurrentMonth();
+
+            'completed_month' => $tasks->filter(function ($task) use ($now) {
+                return $task->status === 'completed'
+                    && $task->updated_at
+                    && Carbon::parse($task->updated_at)->isSameMonth($now);
             })->count(),
         ];
 
         return response()->json([
             'stats' => $stats,
             'tasks' => $tasks,
-            'projects' => $projects, // NEU
-            'groups' => $groups,     // NEU
+            'projects' => $projects,
+            'groups' => $groups,
         ]);
     }
 
-    // NEU: Liefert die Chart-Daten für einen bestimmten Zeitraum
     public function chartData(Request $request)
     {
-        $user = $request->user();
-        $range = $request->query('range', '7_days'); // 'today', '7_days', 'month'
+        $validated = $request->validate([
+            'range' => [
+                'sometimes',
+                'string',
+                Rule::in([
+                    'yesterday',
+                    'today',
+                    '7_days',
+                    'month',
+                ]),
+            ],
+        ]);
 
+        $user = $request->user();
+        $range = $validated['range'] ?? '7_days';
         $now = Carbon::now();
-        $dates = [];
+
+        $hourly = in_array($range, ['today', 'yesterday'], true);
+
+        $start = match ($range) {
+            'yesterday' => $now->copy()->subDay()->startOfDay(),
+            'today' => $now->copy()->startOfDay(),
+            '7_days' => $now->copy()->subDays(6)->startOfDay(),
+            'month' => $now->copy()->subDays(29)->startOfDay(),
+        };
+
+        $periods = match ($range) {
+            'yesterday', 'today' => 24,
+            '7_days' => 7,
+            'month' => 30,
+        };
+
+        $end = $hourly
+            ? $start->copy()->addDay()
+            : $start->copy()->addDays($periods);
+
+        $timestamps = Task::accessibleBy($user)
+            ->where('status', 'completed')
+            ->where('updated_at', '>=', $start)
+            ->where('updated_at', '<', $end)
+            ->where('updated_at', '<=', $now)
+            ->pluck('updated_at');
+
+        $format = $hourly ? 'Y-m-d H' : 'Y-m-d';
+
+        $counts = $timestamps->countBy(
+            fn ($timestamp) => Carbon::parse($timestamp)->format($format)
+        );
+
         $data = [];
 
-        // 1. Bestimme die Tage, die im Chart angezeigt werden sollen
-        if ($range === 'today') {
-            // Stunden von 0 bis 23 Uhr
-            for ($i = 0; $i < 24; $i++) {
-                $dates[] = $now->copy()->startOfDay()->addHours($i);
-            }
-        } elseif ($range === '7_days') {
-            // Die letzten 7 Tage
-            for ($i = 6; $i >= 0; $i--) {
-                $dates[] = $now->copy()->subDays($i)->startOfDay();
-            }
-        } else { // 'month'
-            // Die letzten 30 Tage (oder aktueller Monat)
-            for ($i = 29; $i >= 0; $i--) {
-                $dates[] = $now->copy()->subDays($i)->startOfDay();
-            }
-        }
-
-        // 2. Für jeden Tag die Anzahl der erledigten Aufgaben zählen
-        foreach ($dates as $date) {
-            $count = Task::whereHas('container.project', function ($query) use ($user) {
-                $query->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id)
-                        ->orWhereHas('users', function ($subQ) use ($user) {
-                            $subQ->where('users.id', $user->id);
-                        })
-                        ->orWhereHas('group', function ($subQ) use ($user) {
-                            $subQ->whereHas('users', function ($groupUserQ) use ($user) {
-                                $groupUserQ->where('users.id', $user->id);
-                            });
-                        });
-                });
-            })
-                ->where('status', 'completed')
-                ->whereDate('updated_at', $date)
-                ->count();
+        for ($i = 0; $i < $periods; $i++) {
+            $date = $hourly
+                ? $start->copy()->addHours($i)
+                : $start->copy()->addDays($i);
 
             $data[] = [
-                'label' => $range === 'today'
+                'label' => $hourly
                     ? $date->format('H:00')
                     : $date->format('d.m.'),
-                'value' => $count,
+
+                'value' => $counts->get(
+                    $date->format($format),
+                    0
+                ),
             ];
         }
 
-        return response()->json($data, 200);
+        return response()->json($data);
     }
 }
