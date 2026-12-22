@@ -27,9 +27,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     with WidgetsBindingObserver {
   late Map<String, dynamic> _currentProject;
   List<dynamic> _projectAttachments = [];
-  List<dynamic> _userGroups = [];
   List<dynamic> _manageableGroups = [];
-  String? _selectedGroupId;
 
   bool _isLoading = false;
   bool _isSaving = false;
@@ -40,7 +38,6 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     WidgetsBinding.instance.addObserver(this);
     _currentProject = Map.from(widget.project);
     _projectAttachments = _currentProject['attachments'] ?? [];
-    _selectedGroupId = _currentProject['group_id']?.toString();
 
     _fetchProjectDetails();
     _fetchUserGroups();
@@ -87,7 +84,6 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
         setState(() {
           _currentProject = data;
           _projectAttachments = data['attachments'] ?? [];
-          _selectedGroupId = data['group_id']?.toString();
           _isLoading = false;
         });
       } else {
@@ -111,6 +107,8 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
 
         List<dynamic> manageable = [];
         final me = await AuthService.getCurrentUserId();
+        // Der Screen könnte während der Benutzerabfrage geschlossen worden sein.
+        if (!mounted) return;
 
         for (var group in allGroups) {
           for (var user in (group['users'] ?? [])) {
@@ -125,7 +123,6 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
         }
 
         setState(() {
-          _userGroups = allGroups;
           _manageableGroups = manageable;
         });
       }
@@ -136,6 +133,8 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
 
   // Speichert nur ein einzelnes Feld (Titel oder Beschreibung)
   Future<void> _saveField(String field, String newValue) async {
+    // Gleichzeitige Änderungen am Projekt verhindern.
+    if (!mounted || _isSaving) return;
     setState(() => _isSaving = true);
     final headers = await AuthService.getHeaders();
 
@@ -229,6 +228,8 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
   }
 
   Future<void> _updateProjectGroup(int? groupId) async {
+    // Gleichzeitige Änderungen am Projekt verhindern.
+    if (!mounted || _isSaving) return;
     setState(() => _isSaving = true);
     final headers = await AuthService.getHeaders();
     try {
@@ -264,8 +265,9 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
     final file = files.first;
 
     // 2. Bytes asynchron lesen
-    final Uint8List? fileBytes = await file.readAsBytes();
-    if (fileBytes == null) return;
+    // Dateiinhalte lesen und prüfen, ob der Screen noch aktiv ist.
+    final Uint8List fileBytes = await file.readAsBytes();
+    if (!mounted) return;
 
     final String fileName = file.name;
     final projectId = _currentProject['id'];
@@ -289,7 +291,12 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
       if (!mounted) return;
 
       if (response.statusCode == 201) {
+        // Dateiliste nach erfolgreichem Upload aktualisieren.
         await _fetchProjectDetails();
+
+        // Nach dem erneuten Laden prüfen, ob der Screen noch geöffnet ist.
+        if (!mounted) return;
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Datei "$fileName" hochgeladen!'),
@@ -371,7 +378,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
                               decoration: BoxDecoration(
                                 color: _currentProject['group'] != null
                                     ? Colors.blue.shade50
-                                    : Colors.grey.withOpacity(0.05),
+                                    : Colors.grey.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: _currentProject['group'] != null
@@ -512,7 +519,7 @@ class _ProjectInfoScreenState extends State<ProjectInfoScreen>
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: dueAtString != null
-                                      ? iconColor.withOpacity(0.3)
+                                      ? iconColor.withValues(alpha: 0.3)
                                       : Colors.grey.shade200,
                                 ),
                               ),

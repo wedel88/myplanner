@@ -39,6 +39,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fetchUserData();
   }
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchUserData() async {
     try {
       final headers = await AuthService.getHeaders();
@@ -74,6 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmAndUpdateProfile() async {
+    if (_isSaving) return;
     // 1. Lokale Validierung (verhindert unnötige Netzwerkanfragen)
     if (_newPasswordController.text.isNotEmpty ||
         _confirmPasswordController.text.isNotEmpty) {
@@ -128,68 +139,124 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
+    if (!mounted) return;
+
     if (confirmed == true) {
-      _updateProfileData();
+      await _updateProfileData();
     }
   }
 
   Future<void> _updateProfileData() async {
+    if (_isSaving) return;
+
     setState(() => _isSaving = true);
+
     try {
       final headers = await AuthService.getHeaders();
-      final response = await http.put(
-        Uri.parse('$serverBaseUrl/api/profile'),
-        headers: headers,
-        body: json.encode({
-          'name': _nameController.text,
-          'email': _emailController.text,
-          if (_newPasswordController.text.isNotEmpty) ...{
-            'current_password': _currentPasswordController.text,
-            'password': _newPasswordController.text,
-          },
-        }),
-      );
+
+      final response = await http
+          .put(
+            Uri.parse('$serverBaseUrl/api/profile'),
+            headers: headers,
+            body: json.encode({
+              'name': _nameController.text.trim(),
+              'email': _emailController.text.trim(),
+              if (_currentPasswordController.text.isNotEmpty)
+                'current_password': _currentPasswordController.text,
+              if (_newPasswordController.text.isNotEmpty) ...{
+                'password': _newPasswordController.text,
+                'password_confirmation': _confirmPasswordController.text,
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (!mounted) return;
 
       if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+
+        if (data['reauthentication_required'] == true) {
+          await AuthService.deleteToken();
+
+          if (!mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Zugangsdaten geändert. Bitte erneut anmelden.'),
+            ),
+          );
+
+          Navigator.of(context)
+              .pushNamedAndRemoveUntil('/login', (route) => false);
+
+          return;
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profil erfolgreich aktualisiert!'),
             backgroundColor: Colors.green,
           ),
         );
+
         setState(() => _isEditing = false);
+
         _currentPasswordController.clear();
         _newPasswordController.clear();
         _confirmPasswordController.clear();
-        _fetchUserData();
+
+        await _fetchUserData();
+      } else if (response.statusCode == 401) {
+        await AuthService.deleteToken();
+
+        if (!mounted) return;
+
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/login', (route) => false);
       } else {
-        final errorData = json.decode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Fehler: ${errorData['message'] ?? 'Unbekannter Fehler'}',
-            ),
+            content: Text(AuthService.getErrorMessage(response)),
             backgroundColor: Colors.red,
           ),
         );
       }
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Verbindungsfehler: $e'),
+        const SnackBar(
+          content: Text('Keine Verbindung zum Server möglich.'),
           backgroundColor: Colors.red,
         ),
       );
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 
   Future<void> _logout() async {
-    await AuthService.logout();
+    if (_isSaving) return;
+
+    setState(() => _isSaving = true);
+
+    final revoked = await AuthService.logout();
+
     if (!mounted) return;
+
+    if (!revoked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Lokal abgemeldet. Die serverseitige Abmeldung konnte nicht bestätigt werden.',
+          ),
+        ),
+      );
+    }
+
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
@@ -361,7 +428,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               bottom: 0,
                               right: 0,
                               child: InkWell(
-                                onTap: _pickAndCropImage,
+                                onTap: _isSaving ? null : _pickAndCropImage,
                                 child: Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: const BoxDecoration(
@@ -498,12 +565,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (_isEditing) ...[
                         const SizedBox(height: 32),
                         const Text(
-                          'Passwort ändern (optional)',
+                          'Zugangsdaten ändern (optional)',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
                           ),
                         ),
+                        const Text(
+                          'Für Änderungen der E-Mail-Adresse oder des Passworts '
+                          'ist das aktuelle Passwort erforderlich.',
+                          style: TextStyle(fontSize: 13, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 16),
                         const SizedBox(height: 12),
 
                         _buildStyledTextField(
@@ -596,7 +669,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          onPressed: _logout,
+                          onPressed: _isSaving ? null : _logout,
                         ),
                       ),
                       const SizedBox(height: 40),

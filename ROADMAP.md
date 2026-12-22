@@ -4,10 +4,12 @@
 ## Current Development Status
 
 - Current focus: Phase 1 – Security and Authorization
-- Latest completed milestone: Dashboard authorization
+- Latest completed milestone: Authentication and token security
 - Resource authorization milestones: 8 of 8 completed
-- Next milestone: Authentication and token security
-- Backend test suite: 322 passing tests, 1,180 assertions
+- Next milestone: Task lifecycle security and scheduler
+- Backend test suite: 364 passing tests, 1,338 assertions
+- Frontend test suite: 6 passing tests
+- Flutter static analysis: No issues found
 - Development platform: Debian with Laravel and Flutter Web
 - Android and iOS builds remain pending
 
@@ -79,6 +81,7 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Update vulnerable Composer dependencies
 - [x] Complete Composer security audit
 - [x] Update AGENTS.md
+- [x] Define German code documentation and comment guidelines
 - [x] Clean up Flutter configuration
 - [x] Remove generated Flutter files from version control
 - [x] Remove unused native desktop platform scaffolding
@@ -116,16 +119,37 @@ This roadmap describes planned development rather than guaranteed release dates.
 
 ### Authentication
 
-- [ ] Review Laravel Sanctum configuration
-- [ ] Review registration and login endpoints
-- [ ] Review token expiration and revocation
-- [ ] Review frontend token storage
-- [ ] Implement appropriate authentication rate limits
-- [ ] Review logout behavior
+- [x] Review Laravel Sanctum configuration
+- [x] Review registration and login endpoints
+- [x] Review token expiration and revocation
+- [x] Review frontend token storage
+- [x] Implement appropriate authentication rate limits
+- [x] Review logout behavior
 - [x] Correct frontend logout token handling
-- [ ] Verify server-side token revocation during logout
-- [ ] Verify expired and revoked token handling
+- [x] Verify server-side token revocation during logout
+- [x] Verify expired and revoked token handling
 - [ ] Review secure token storage for native mobile platforms
+- [x] Enforce a minimum password length of six characters
+- [x] Introduce reusable bcrypt password validation
+- [x] Reject passwords exceeding 72 UTF-8 bytes
+- [x] Reject null bytes in passwords
+- [x] Normalize email addresses during registration and profile updates
+- [x] Support case-insensitive email login
+- [x] Configure application token expiration to 30 days by default
+- [x] Require the current password for credential changes
+- [x] Revoke all user tokens after email or password changes
+- [x] Coordinate login and credential changes using database transactions
+- [x] Verify authentication during Flutter application startup
+- [x] Handle authentication service availability errors
+- [x] Schedule expired Sanctum token pruning
+- [x] Verify authentication and profile workflows in Flutter Web
+- [ ] Replace transitional SharedPreferences token storage
+- [ ] Centralize expired token handling during active application sessions
+- [ ] Verify concurrent authentication and profile updates on MariaDB
+- [ ] Review email uniqueness for existing accounts and concurrent requests
+- [ ] Review authentication timing differences and account enumeration
+- [ ] Review already authenticated requests during token revocation
+- [ ] Activate and verify scheduled expired token pruning
 
 ### Authorization
 
@@ -202,7 +226,11 @@ This roadmap describes planned development rather than guaranteed release dates.
 
 ### Security Tests
 
-- [ ] Authentication tests
+- [x] Authentication tests
+- [x] Profile security tests
+- [x] Verify authentication using actual Sanctum bearer tokens
+- [x] Pass 24 authentication tests with 74 assertions
+- [x] Pass 18 profile security tests with 84 assertions
 - [x] Group authorization tests
 - [x] Project authorization tests
 - [x] Task authorization tests
@@ -295,6 +323,11 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Separate dashboard and roadmap dialog responsibilities
 - [x] Replace deprecated color opacity methods in dashboard widgets
 - [x] Verify static analysis of modified dashboard and profile files
+- [x] Replace remaining deprecated color opacity methods
+- [x] Resolve reported asynchronous BuildContext warnings
+- [x] Remove unused frontend code reported by static analysis
+- [x] Pass full Flutter static analysis without issues
+- [x] Introduce automated Flutter authentication tests
 
 ### Android
 
@@ -570,10 +603,14 @@ AI functionality must remain optional. MyPlanner must remain fully usable withou
 - [x] Verify task, subtask and comment authorization
 - [x] Verify attachment and avatar security
 - [x] Reach 322 passing backend tests with 1,180 assertions
+- [x] Reach 364 passing backend tests with 1,338 assertions
+- [x] Verify registration, login and token expiration
+- [x] Verify profile credential changes and token revocation
+- [x] Pass six automated Flutter tests
 - [ ] Expand Laravel unit tests
 - [ ] Add MariaDB-specific integration tests
-- [ ] Add Flutter unit tests
-- [ ] Add Flutter widget tests
+- [x] Add initial Flutter unit tests
+- [x] Add initial Flutter widget tests
 - [ ] Add cross-platform integration tests
 - [ ] Test responsive layouts
 - [ ] Test recurring tasks

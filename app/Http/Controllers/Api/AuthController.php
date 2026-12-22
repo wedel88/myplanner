@@ -4,72 +4,141 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\BcryptPassword;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    // Registrierung
+    /**
+     * Registriert einen Benutzer, ohne automatisch ein Token auszustellen.
+     */
     public function register(Request $request)
     {
-        $request->validate([
+        // Einheitliche Schreibweise für E-Mail-Adressen sicherstellen.
+        $request->merge([
+            'email' => is_string($request->email)
+                ? strtolower(trim($request->email))
+                : $request->email,
+        ]);
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => [
+                'bail',
+                'required',
+                'string',
+                'min:6',
+                'confirmed',
+                new BcryptPassword,
+            ],
         ]);
 
+        // Passwörter ausschließlich als sicheren Hash speichern.
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
         ]);
-
-        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'access_token' => $token,
-            'token_type' => 'Bearer',
+            'message' => 'Registrierung erfolgreich.',
             'user' => $user,
         ], 201);
     }
 
-    // Login
+    /**
+     * Prüft die Zugangsdaten und erstellt ein zeitlich begrenztes Token.
+     */
     public function login(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+        $validated = $request->validate([
+            'email' => 'required|string|email|max:255',
+            'password' => [
+                'bail',
+                'required',
+                'string',
+                new BcryptPassword,
+            ],
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $email = strtolower(trim($validated['email']));
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['Die Anmeldedaten sind falsch.'],
-            ]);
-        }
+        // Anmeldung und Zugangsdatenänderung müssen dieselbe
+        // Benutzerdatensatz-Sperre verwenden.
+        $result = DB::transaction(function () use ($email, $validated) {
+            $user = User::whereRaw('LOWER(email) = ?', [$email])
+                ->lockForUpdate()
+                ->first();
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            // Einheitliche Fehlermeldung für unbekannte Benutzer
+            // und falsche Passwörter verwenden.
+            if (
+                ! $user || ! Hash::check(
+                    $validated['password'],
+                    $user->password
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'email' => ['Die Anmeldedaten sind falsch.'],
+                ]);
+            }
 
-        return response()->json([
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $user,
-        ]);
+            // Bestehende Passwort-Hashes bei Bedarf modernisieren.
+            if (Hash::needsRehash($user->password)) {
+                $user->password = Hash::make($validated['password']);
+                $user->save();
+            }
+
+            // Ungültige Konfiguration darf keine unbegrenzten
+            // oder sofort abgelaufenen Tokens erzeugen.
+            $expiration = (int) config('sanctum.expiration');
+
+            abort_if(
+                $expiration <= 0,
+                503,
+                'Die Token-Gültigkeit ist nicht korrekt konfiguriert.'
+            );
+
+            $expiresAt = now()->addMinutes($expiration);
+
+            // Token noch innerhalb der Transaktion erstellen,
+            // damit ein Passwortwechsel es zuverlässig widerrufen kann.
+            $token = $user->createToken(
+                'myplanner-app',
+                ['*'],
+                $expiresAt
+            );
+
+            return [
+                'access_token' => $token->plainTextToken,
+                'token_type' => 'Bearer',
+                'expires_at' => $expiresAt->toISOString(),
+                'user' => $user,
+            ];
+        });
+
+        return response()->json($result);
     }
 
-    // Logout (Token löschen)
+    /**
+     * Widerruft ausschließlich das Token der aktuellen Anmeldung.
+     */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
 
-        return response()->json(['message' => 'Erfolgreich abgemeldet']);
-    }
+        // Andere Geräte und bestehende Anmeldungen bleiben erhalten.
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
 
-    // Aktuellen User abrufen (um zu prüfen, ob der Token noch gültig ist)
-    public function me(Request $request)
-    {
-        return response()->json($request->user());
+        return response()->json([
+            'message' => 'Erfolgreich abgemeldet',
+        ]);
     }
 }

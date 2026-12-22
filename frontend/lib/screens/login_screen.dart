@@ -17,9 +17,19 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isRegisterMode = false;
   bool _isLoading = false;
 
-  void _submit() async {
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isLoading) return;
+
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
     final name = _nameController.text.trim();
 
     if (email.isEmpty || password.isEmpty) return;
@@ -82,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
               borderRadius: BorderRadius.circular(16.0), // Abgerundete Ecken
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
+                  color: Colors.black.withValues(alpha: 0.08),
                   blurRadius: 12,
                   offset: const Offset(0, 4), // Dezenter Schatten für Tiefe
                 ),
@@ -139,8 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     fillColor: Colors.white,
                     // NEU: Das Info-Icon mit Tooltip
                     suffixIcon: Tooltip(
-                      message:
-                          'Das Passwort muss mindestens 6 Zeichen lang sein.',
+                      message: 'Mindestens 6 Zeichen. Für mehr Sicherheit werden längere, individuelle Passwörter empfohlen.',
                       triggerMode: TooltipTriggerMode.tap, // Für Handy (Finger)
                       child: const Icon(
                         Icons.info_outline,
@@ -174,8 +183,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 TextButton(
-                  onPressed: () =>
-                      setState(() => _isRegisterMode = !_isRegisterMode),
+                  onPressed: _isLoading
+                      ? null
+                      : () =>
+                            setState(() => _isRegisterMode = !_isRegisterMode),
                   child: Text(
                     _isRegisterMode
                         ? 'Schon ein Konto? Hier einloggen.'

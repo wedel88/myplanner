@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:task_frontend/main.dart';
 
 import 'project_detail_screen.dart';
 import '../widgets/project_chat_sheet.dart';
@@ -24,8 +23,6 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
   List<dynamic> _groups =
       []; // Wird für den "Gruppe zuweisen" Dialog im Projekt benötigt
   bool _isLoading = true;
-  final bool _showArchived =
-      false; // Steuert, ob archivierte Projekte geladen werden
 
   @override
   void initState() {
@@ -64,9 +61,6 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
     }
-    final url = _showArchived
-        ? '$serverBaseUrl/api/projects?archived=1'
-        : '$serverBaseUrl/api/projects';
   }
 
   //archivieren
@@ -301,7 +295,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                       decoration: InputDecoration(
                         labelText: 'Projektname',
                         filled: true,
-                        fillColor: Colors.grey.withOpacity(0.04),
+                        fillColor: Colors.grey.withValues(alpha: 0.04),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(color: Colors.grey.shade300),
@@ -315,7 +309,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                       decoration: InputDecoration(
                         labelText: 'Beschreibung',
                         filled: true,
-                        fillColor: Colors.grey.withOpacity(0.04),
+                        fillColor: Colors.grey.withValues(alpha: 0.04),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(color: Colors.grey.shade300),
@@ -342,7 +336,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                           labelText: 'Projekt-Deadline (optional)',
                           suffixIcon: const Icon(Icons.calendar_today),
                           filled: true,
-                          fillColor: Colors.grey.withOpacity(0.04),
+                          fillColor: Colors.grey.withValues(alpha: 0.04),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide(color: Colors.grey.shade300),
@@ -363,7 +357,7 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                       decoration: InputDecoration(
                         labelText: 'Gruppe (optional)',
                         filled: true,
-                        fillColor: Colors.grey.withOpacity(0.04),
+                        fillColor: Colors.grey.withValues(alpha: 0.04),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(color: Colors.grey.shade300),
@@ -615,22 +609,55 @@ class _ProjectGridScreenState extends State<ProjectGridScreen> {
                                             ),
                                           );
                                         } else if (value == 'mark_template') {
-                                          final headers =
-                                              await AuthService.getHeaders();
-                                          await http.post(
-                                            Uri.parse(
-                                              '$serverBaseUrl/api/projects/${project['id']}/mark-template',
-                                            ),
-                                            headers: headers,
-                                          );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Als Vorlage gespeichert!',
-                                                  ),
+                                          try {
+                                            final headers =
+                                                await AuthService.getHeaders();
+
+                                            // Projekt über die API als Vorlage markieren.
+                                            final response = await http.post(
+                                              Uri.parse(
+                                                '$serverBaseUrl/api/projects/${project['id']}/mark-template',
+                                              ),
+                                              headers: headers,
+                                            );
+
+                                            // Der verwendete Context muss nach der Anfrage noch gültig sein.
+                                            if (!context.mounted) return;
+
+                                            final success =
+                                                response.statusCode >= 200 &&
+                                                response.statusCode < 300;
+
+                                            // Erfolg nur anzeigen, wenn das Backend die Änderung bestätigt.
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  success
+                                                      ? 'Als Vorlage gespeichert!'
+                                                      : AuthService.getErrorMessage(
+                                                          response,
+                                                        ),
                                                 ),
-                                              );
+                                                backgroundColor: success
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                              ),
+                                            );
+                                          } catch (e) {
+                                            if (!context.mounted) return;
+
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Keine Verbindung zum Server möglich.',
+                                                    ),
+                                                    backgroundColor: Colors.red,
+                                                  ),
+                                                );
+                                          }
                                         }
                                       },
                                       itemBuilder: (BuildContext context) => [

@@ -44,6 +44,8 @@ class AuthCheckScreen extends StatefulWidget {
 }
 
 class _AuthCheckScreenState extends State<AuthCheckScreen> {
+  bool _isChecking = true;
+
   @override
   void initState() {
     super.initState();
@@ -51,24 +53,86 @@ class _AuthCheckScreenState extends State<AuthCheckScreen> {
   }
 
   Future<void> _checkAuth() async {
-    final token = await AuthService.getToken();
+    setState(() => _isChecking = true);
+
+    final status = await AuthService.checkAuthentication();
+
     if (!mounted) return;
 
-    if (token != null) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const ProjectGridScreen()),
-      );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+    switch (status) {
+      case AuthStatus.authenticated:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const ProjectGridScreen()),
+        );
+        break;
+
+      case AuthStatus.unauthenticated:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+        );
+        break;
+
+      case AuthStatus.unavailable:
+        setState(() => _isChecking = false);
+        break;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      body: Center(
+        child: _isChecking
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Der Server ist momentan nicht erreichbar.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: _checkAuth,
+                      child: const Text('Erneut versuchen'),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        // Lokale Anmeldung entfernen und Token-Widerruf versuchen.
+                        final revoked = await AuthService.logout();
+
+                        // Prüfen, ob der verwendete BuildContext noch gültig ist.
+                        if (!context.mounted) return;
+
+                        // Informieren, falls der Server den Widerruf nicht bestätigt hat.
+                        if (!revoked) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Lokal abgemeldet. Die serverseitige Abmeldung '
+                                'konnte nicht bestätigt werden.',
+                              ),
+                            ),
+                          );
+                        }
+
+                        // Zum Login wechseln und bisherige Navigationshistorie entfernen.
+                        Navigator.of(
+                          context,
+                        ).pushNamedAndRemoveUntil('/login', (route) => false);
+                      },
+                      child: const Text('Abmelden'),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
   }
 }

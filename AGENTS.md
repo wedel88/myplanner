@@ -259,3 +259,30 @@ MyPlanner steht unter der MIT-Lizenz.
 Die zentrale Lizenzdatei befindet sich im Hauptverzeichnis des Repositorys.
 
 Lizenzbedingungen verwendeter Drittanbieter-Abhängigkeiten müssen berücksichtigt werden.
+
+## Code-Kommentare und Verständlichkeit
+
+- Code muss langfristig verständlich und wartbar bleiben.
+- Code-Kommentare werden grundsätzlich auf Deutsch geschrieben.
+- Englische Klassen-, Methoden- und Variablennamen bleiben erhalten.
+- Neue oder vollständig ersetzte Methoden erhalten einen kurzen
+  Kommentar, der ihren Zweck beschreibt.
+- Größere Methoden werden durch sinnvolle Kommentare in logisch
+  zusammenhängende Abschnitte unterteilt.
+- Bei vollständigem Ersetzen einer Datei müssen wichtige bestehende
+  Kommentare erhalten oder sinnvoll überarbeitet werden.
+- Sicherheitsrelevante Prüfungen, Berechtigungen, Validierungen,
+  Transaktionen und besondere Fehlerbehandlungen werden erläutert.
+- Asynchrone Abläufe, Zustandsänderungen und plattformspezifische
+  Besonderheiten werden bei Bedarf kommentiert.
+- Kommentare erklären insbesondere den Zweck und die Gründe einer
+  Implementierung, nicht nur deren technische Ausführung.
+- Unnötige Kommentare zu selbsterklärendem Code sind zu vermeiden.
+- Veraltete oder irreführende Kommentare werden bei Änderungen
+  des betreffenden Codes aktualisiert oder entfernt.
+- Diese Regeln gelten sowohl für Laravel/PHP als auch für Flutter/Dart
+  sowie für automatisierte Tests und Konfigurationsdateien.
+- Auch bei vorgeschlagenen Codeänderungen und einzelnen Codebeispielen
+  müssen diese Regeln berücksichtigt werden.
+- Der Entwickler soll den Code eigenständig verstehen, überprüfen
+  und später ohne KI-Unterstützung weiterentwickeln können.

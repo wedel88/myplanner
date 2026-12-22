@@ -233,8 +233,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (files.isEmpty) return;
 
     final file = files.first;
-    final Uint8List? fileBytes = await file.readAsBytes();
-    if (fileBytes == null) return;
+    // Dateiinhalte lesen und prüfen, ob der Screen noch aktiv ist.
+    final Uint8List fileBytes = await file.readAsBytes();
+    if (!mounted) return;
 
     final String fileName = file.name;
     final taskId = _task['id'];
@@ -370,7 +371,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.08),
+                color: Colors.grey.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -403,31 +404,26 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Widget _buildStatusChip() {
     Color color;
-    String label;
     switch (_selectedStatus) {
       case 'in_progress':
         color = Colors.orange;
-        label = 'In Bearbeitung';
         break;
       case 'completed':
         color = Colors.green;
-        label = 'Erledigt';
         break;
       case 'closed_incomplete':
         color = Colors.red;
-        label = 'Unvollständig';
         break;
       default:
         color = Colors.blue;
-        label = 'Offen';
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -466,7 +462,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.grey.withOpacity(0.08),
+        color: Colors.grey.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
       ),
       child: DropdownButtonHideUnderline(
@@ -872,7 +868,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                                     hintText: 'Neuen Teilpunkt hinzufügen...',
                                     isDense: true,
                                     filled: true,
-                                    fillColor: Colors.grey.withOpacity(0.04),
+                                    fillColor: Colors.grey.withValues(
+                                      alpha: 0.04,
+                                    ),
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 12,
                                       vertical: 12,

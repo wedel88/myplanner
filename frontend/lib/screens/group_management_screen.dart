@@ -393,7 +393,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
               decoration: InputDecoration(
                 labelText: 'Gruppenname',
                 filled: true,
-                fillColor: Colors.grey.withOpacity(0.04),
+                fillColor: Colors.grey.withValues(alpha: 0.04),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -405,7 +405,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
               decoration: InputDecoration(
                 labelText: 'Beschreibung (optional)',
                 filled: true,
-                fillColor: Colors.grey.withOpacity(0.04),
+                fillColor: Colors.grey.withValues(alpha: 0.04),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -426,31 +426,45 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
             ),
             onPressed: () async {
               if (nameController.text.trim().isEmpty) return;
+
+              // Eingaben sichern, bevor der Erstellungsdialog geschlossen wird.
+              final name = nameController.text.trim();
+              final description = descController.text.trim();
+
               Navigator.pop(context);
 
               try {
                 final headers = await AuthService.getHeaders();
+
+                // Neue Gruppe über die geschützte API erstellen.
                 final response = await http.post(
                   Uri.parse('$serverBaseUrl/api/groups'),
                   headers: headers,
-                  body: jsonEncode({
-                    'name': nameController.text.trim(),
-                    'description': descController.text.trim(),
-                  }),
+                  body: jsonEncode({'name': name, 'description': description}),
                 );
 
-                if (!mounted) return; // <--- Hinzugefügt
+                if (!mounted) return;
 
                 if (response.statusCode == 201) {
-                  _fetchMyGroups();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Gruppe erfolgreich erstellt!'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                  }
+                  // Gruppenübersicht nach erfolgreicher Erstellung aktualisieren.
+                  await _fetchMyGroups();
+
+                  if (!mounted) return;
+
+                  // Context des Screens verwenden, da der Dialog geschlossen wurde.
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Gruppe erfolgreich erstellt!'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text(AuthService.getErrorMessage(response)),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                 }
               } catch (e) {
                 debugPrint('Fehler beim Erstellen: $e');
@@ -707,7 +721,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                                             ),
                                             decoration: BoxDecoration(
                                               color: _getRoleColor(currentRole)
-                                                  .withOpacity(0.1),
+                                                  .withValues(alpha: 0.1),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
@@ -961,7 +975,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
               labelText: 'E-Mail-Adresse',
               hintText: 'nutzer@example.com',
               filled: true,
-              fillColor: Colors.grey.withOpacity(0.04),
+              fillColor: Colors.grey.withValues(alpha: 0.04),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300),
@@ -974,7 +988,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
             decoration: InputDecoration(
               labelText: 'Rolle in der Gruppe',
               filled: true,
-              fillColor: Colors.grey.withOpacity(0.04),
+              fillColor: Colors.grey.withValues(alpha: 0.04),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300),

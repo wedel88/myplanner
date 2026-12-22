@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:task_frontend/main.dart';
 
 import '../screens/project_grid_screen.dart';
 import '../screens/user_dashboard_screen.dart';
@@ -153,7 +152,7 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
           boxShadow: isActive
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                   ),
                 ]

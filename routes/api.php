@@ -15,9 +15,11 @@ use Illuminate\Support\Facades\Route; //
 // ==========================================
 // ÖFFENTLICHE ROUTEN (Kein Login nötig)
 // ==========================================
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])
+    ->middleware('throttle:register');
 
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login');
 // ==========================================
 // GESCHÜTZTE ROUTEN (Nur mit Token)
 // ==========================================
@@ -46,7 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [
         ProfileController::class,
         'update',
-    ]);
+    ])->middleware('throttle:profile-update');
 
     // Projekte
     Route::apiResource('projects', ProjectController::class);
@@ -80,10 +82,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // Dashboard
     Route::get('/dashboard/tasks', [DashboardController::class, 'index']);
     Route::get('/dashboard/chart-data', [DashboardController::class, 'chartData']);
-    // Profile
-    Route::get('/me', [ProfileController::class, 'show']);
-    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
-    Route::put('/profile', [ProfileController::class, 'update']);
 
     // Attachments
     Route::post('/tasks/{task}/attachments', [
