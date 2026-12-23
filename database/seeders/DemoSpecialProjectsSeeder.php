@@ -117,9 +117,23 @@ class DemoSpecialProjectsSeeder extends Seeder
                         ? null
                         : $owner->id,
                     'position' => $index,
-                    'planned_start_at' => $dueAt?->copy()->subDays(5),
-                    'planned_end_at' => $dueAt?->copy()->subDay(),
-                    'due_at' => $dueAt,
+                    // Archivierte Aufgaben behalten ihre historische
+                    // Tagesplanung, Vorlagen benötigen keine festen Termine.
+                    'planned_start_at' => $dueAt?->copy()
+                        ->setTimezone(config('planner.timezone'))
+                        ->subDays(5)
+                        ->startOfDay()
+                        ->utc(),
+
+                    'planned_start_has_time' => false,
+
+                    'due_at' => $dueAt?->copy()
+                        ->setTimezone(config('planner.timezone'))
+                        ->endOfDay()
+                        ->utc(),
+
+                    'due_has_time' => false,
+
                     'recurrence' => 'none',
                 ]);
 

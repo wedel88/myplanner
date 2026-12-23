@@ -8,10 +8,10 @@ use App\Models\Group;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\TaskLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
@@ -118,21 +118,36 @@ class ProjectController extends Controller
         }
 
         return DB::transaction(function () use ($project, $validated) {
+            // Synchronisiert Projektänderungen mit der
+            // automatischen Wiederholungsgenerierung.
+            $project = Project::query()
+                ->lockForUpdate()
+                ->findOrFail($project->id);
+
+            Gate::authorize('update', $project);
+
+            $wasTemplate = $project->is_template;
+
             $project->update($validated);
 
-            if ($project->wasChanged('due_at')) {
-                Task::whereHas('container', function ($query) use ($project) {
-                    $query->where('project_id', $project->id);
-                })
-                    ->whereNotIn('status', ['completed', 'closed_incomplete'])
-                    ->update(['due_at' => $project->due_at]);
+            // Beim Verlassen des Vorlagenstatus keine Aufgaben
+            // aus dem bewusst inaktiven Zeitraum nachholen.
+            if (
+                $wasTemplate
+                && ! $project->is_template
+                && ! $project->is_archived
+                && $project->completed_at === null
+            ) {
+                app(TaskLifecycleService::class)
+                    ->resumeProjectRecurrences($project);
             }
 
             return response()->json([
                 'message' => 'Projekt erfolgreich aktualisiert!',
                 'data' => $project->load('group'),
             ], 200);
-        });
+        }, 3);
+
     }
 
     // Projekte neu sortieren (für die manuelle Priorisierung per Drag & Drop)
@@ -261,32 +276,32 @@ class ProjectController extends Controller
         return response()->json($attachments, 200);
     }
 
-    // 2. Einzelne Datei löschen
-    public function destroyAttachment($id)
-    {
-        $attachment = Attachment::findOrFail($id);
-
-        // Datei physisch aus dem Storage löschen
-        if (Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
-        }
-
-        // Datenbankeintrag löschen
-        $attachment->delete();
-
-        return response()->json(['message' => 'Datei erfolgreich gelöscht'], 200);
-    }
-
     // Archiviert ein Projekt
+    /**
+     * Archiviert ein Projekt und pausiert dadurch
+     * seine automatischen Aufgabenprozesse.
+     */
     public function archive(Project $project)
     {
         Gate::authorize('archive', $project);
 
-        $project->update(['is_archived' => true]);
+        return DB::transaction(function () use ($project) {
+            // Verwendet dieselbe Projektsperre wie der
+            // Recurring-Command.
+            $project = Project::query()
+                ->lockForUpdate()
+                ->findOrFail($project->id);
 
-        return response()->json([
-            'message' => 'Projekt erfolgreich archiviert.',
-        ]);
+            Gate::authorize('archive', $project);
+
+            $project->update([
+                'is_archived' => true,
+            ]);
+
+            return response()->json([
+                'message' => 'Projekt erfolgreich archiviert.',
+            ]);
+        }, 3);
     }
 
     // 1. Vorlagen auflisten
@@ -303,13 +318,29 @@ class ProjectController extends Controller
     }
 
     // 2. Ein Projekt als Vorlage markieren
+    /**
+     * Markiert ein Projekt als Vorlage und verhindert
+     * weitere automatische Wiederholungsinstanzen.
+     */
     public function markAsTemplate(Project $project)
     {
         Gate::authorize('markAsTemplate', $project);
 
-        $project->update(['is_template' => true]);
+        return DB::transaction(function () use ($project) {
+            $project = Project::query()
+                ->lockForUpdate()
+                ->findOrFail($project->id);
 
-        return response()->json(['message' => 'Projekt ist jetzt eine Vorlage.']);
+            Gate::authorize('markAsTemplate', $project);
+
+            $project->update([
+                'is_template' => true,
+            ]);
+
+            return response()->json([
+                'message' => 'Projekt ist jetzt eine Vorlage.',
+            ]);
+        }, 3);
     }
 
     // 3. Neues Projekt aus einer Vorlage erstellen
@@ -330,7 +361,7 @@ class ProjectController extends Controller
 
             $newProject = auth()->user()->projects()->create([
                 'name' => $validated['name'],
-                'description' => 'Erstellt aus Vorlage: ' . $template->name,
+                'description' => 'Erstellt aus Vorlage: '.$template->name,
                 'is_template' => false,
             ]);
 

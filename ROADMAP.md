@@ -1,15 +1,15 @@
 # MyPlanner – Development Roadmap
-**Last updated: December 22, 2026**
+**Last updated: December 23, 2026**
 
 ## Current Development Status
 
 - Current focus: Phase 1 – Security and Authorization
-- Latest completed milestone: Authentication and token security
+- Latest completed milestone: Task lifecycle and recurrence foundations (Phase 1.10A)
 - Resource authorization milestones: 8 of 8 completed
-- Next milestone: Task lifecycle security and scheduler
-- Backend test suite: 364 passing tests, 1,338 assertions
+- Next milestone: Phase 1.10B – Lifecycle finalization and Flutter integration
+- Backend test suite: 407 passing tests, 1,440 assertions
 - Frontend test suite: 6 passing tests
-- Flutter static analysis: No issues found
+- Flutter static analysis: No issues found at the previous verified milestone
 - Development platform: Debian with Laravel and Flutter Web
 - Android and iOS builds remain pending
 
@@ -266,7 +266,7 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [x] Add automated dashboard authorization tests
 - [x] Pass 30 dashboard tests with 117 assertions
 - [ ] Review archived project and template visibility
-- [ ] Remove database writes triggered by task retrieval
+- [x] Remove database writes triggered by task retrieval
 - [ ] Introduce accurate task completion timestamps
 
 ### Completion Criteria
@@ -276,6 +276,55 @@ This roadmap describes planned development rather than guaranteed release dates.
 - Protected private files
 - Automated tests for permitted and forbidden operations
 - Security review completed before external deployment
+
+### Phase 1.10A – Task Lifecycle and Recurrence Foundations
+
+**Status: Backend foundations implemented and tested – December 23, 2026**
+
+- [x] Remove legacy `planned_end_at` from the backend
+- [x] Replace TaskObserver with TaskLifecycleService
+- [x] Introduce independent overdue status
+- [x] Create protected cancellation history comments
+- [x] Support date-only and time-specific scheduling
+- [x] Normalize scheduled timestamps to UTC
+- [x] Separate project deadlines from task deadlines
+- [x] Implement recurrence processing with downtime recovery
+- [x] Limit recurrence catch-up to 31 calendar days per series and run
+- [x] Support fixed monthly dates and actual month-end recurrence
+- [x] Support leap years and daylight saving time
+- [x] Support optional recurrence end dates
+- [x] Exclude archived, completed and template projects from automatic processing
+- [x] Update backend dashboard statistics
+- [x] Modernize demo seeders and demo account credentials
+- [x] Add 22 lifecycle tests
+- [x] Add 21 recurrence tests
+- [x] Pass 407 backend tests with 1,440 assertions
+
+### Phase 1.10B – Lifecycle Finalization and Frontend Integration
+
+**Status: Pending**
+
+- [ ] Implement authorized project completion and reopening actions
+- [ ] Finalize recurrence changes, extensions and reactivation rules
+- [ ] Review forced Kanban statuses for generated tasks
+- [ ] Review recurring task assignments after membership removal
+- [ ] Verify cancellation history protection through API endpoints
+- [ ] Prevent recurrence cursor updates from affecting completion statistics
+- [ ] Review date handling across SQLite and MariaDB
+- [ ] Update Flutter task scheduling and status handling
+- [ ] Implement a reusable cancellation dialog
+- [ ] Display project deadline conflicts as non-blocking warnings
+- [ ] Update dashboard charts and task cards
+- [ ] Rebuild the development database with updated demo data
+- [ ] Configure and activate the Laravel scheduler
+- [ ] Verify scheduler recovery after abrupt server shutdown
+- [ ] Verify concurrent recurrence generation on MariaDB
+- [ ] Perform end-to-end lifecycle testing
+
+**Development note:** Phase 1.10 remains open.
+Backend foundations are tested, but frontend integration,
+database migration and scheduler activation remain pending.
+The current milestone is a development checkpoint, not a release.
 
 ### API Tokens and External Integrations
 
@@ -395,6 +444,9 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Improve project card views
 - [ ] Improve project sidebar navigation
 - [ ] Improve archived project handling
+- [ ] Support project completion independently of archiving
+- [ ] Display a completion stamp and completion date on project cards
+- [ ] Support reopening completed projects
 
 ### Tasks
 
@@ -403,55 +455,58 @@ This roadmap describes planned development rather than guaranteed release dates.
 - [ ] Simplify task creation
 - [ ] Remove the description field from the initial task creation dialog
 - [ ] Simplify deadline selection
-- [ ] Preserve optional planned start and end dates
+- [ ] Support optional planned start and task deadline with optional times
 - [ ] Introduce expandable advanced task scheduling
 - [ ] Display scheduling buffers
 - [ ] Warn about scheduling conflicts
 - [ ] Compare task deadlines with project deadlines
 - [ ] Allow subtask creation using Enter
 - [ ] Improve task assignment
+- [ ] Display assigned user avatars on task cards
+- [ ] Provide initials as an avatar fallback
 - [ ] Review recurring task behavior
-- [ ] Test recurring task catch-up logic
+- [x] Test recurring task catch-up logic
 
 ### Recurring Task Improvements
 
-- [ ] Separate recurrence start date, recurrence end date and task deadline
-- [ ] Support recurring tasks with a future start date
-- [ ] Copy subtasks into newly generated task instances
-- [ ] Reset completion states for generated tasks
+- [x] Separate recurrence start date, recurrence end date and task deadline
+- [x] Support recurring tasks with a future start date
+- [x] Copy subtasks into newly generated task instances
+- [x] Reset completion states for generated tasks
 - [ ] Prevent duplicate instances during concurrent execution
 - [ ] Improve recurrence generation performance
-- [ ] Exclude archived projects from recurrence generation
+- [x] Exclude archived projects from recurrence generation
 - [ ] Support pausing and resuming recurring tasks
-- [ ] Define behavior for missing calendar days
-- [ ] Add automated tests for recurrence generation
+- [x] Define behavior for missing calendar days
+- [x] Add automated tests for recurrence generation
 
 ### Task Lifecycle and Deadline Management
 
-- [ ] Separate task workflow status from scheduling status
-- [ ] Remove automatic task closure when deadlines are exceeded
-- [ ] Review and remove unintended database writes during task retrieval
+- [x] Introduce an independent overdue task status
+- [x] Remove automatic task closure when deadlines are exceeded
+- [x] Remove observer-based database writes during task retrieval
 - [x] Remove global overdue task updates from the task index endpoint
-- [ ] Move automatic planned-start transitions to scheduled processing
-- [ ] Preserve automatic transition to in-progress at the planned start time
-- [ ] Ensure task retrieval does not modify workflow status
-- [ ] Display overdue tasks without changing their workflow status
+- [x] Move automatic planned-start transitions to scheduled processing
+- [x] Preserve automatic transition to in-progress at the planned start time
+- [x] Ensure task retrieval does not modify workflow status
+- [ ] Display the independent overdue status in Flutter
 - [ ] Distinguish planned schedule delays from missed deadlines
 - [ ] Introduce configurable upcoming deadline indicators
-- [ ] Reserve `closed_incomplete` for intentionally discontinued tasks
-- [ ] Require a reason when closing an incomplete task
-- [ ] Record closure timestamp and responsible user
+- [x] Reserve `closed_incomplete` for intentionally discontinued tasks
+- [x] Require a reason when closing an incomplete task
+- [x] Record closure timestamp and responsible user
 - [ ] Support reopening discontinued tasks
 - [ ] Introduce task activity and change history
 - [ ] Update dashboard statistics and progress calculations
 - [ ] Ensure consistent behavior across Web, Android and external API integrations
-- [ ] Add automated tests for task lifecycle and deadline behavior
+- [x] Add automated tests for task lifecycle and deadline behavior
 
 ### Collaboration
 
 - [x] Fix avatar display issues
 - [ ] Improve comment presentation
-- [ ] Add indicators for new comments
+- [ ] Display unread comment indicators on project and task cards
+- [ ] Track unread comments per user across devices
 - [ ] Improve project and task discussions
 - [ ] Improve attachment handling
 - [ ] Add protected inline image previews
@@ -510,6 +565,8 @@ This roadmap describes planned development rather than guaranteed release dates.
 ### Design System
 
 - [ ] Establish a consistent Apple-inspired visual language
+- [x] Define Apple-inspired responsive design as a requirement for new UI components
+- [ ] Gradually modernize existing UI components during functional changes
 - [ ] Combine suitable Material and Cupertino components
 - [ ] Define centralized typography
 - [ ] Define spacing and layout rules
@@ -604,6 +661,7 @@ AI functionality must remain optional. MyPlanner must remain fully usable withou
 - [x] Verify attachment and avatar security
 - [x] Reach 322 passing backend tests with 1,180 assertions
 - [x] Reach 364 passing backend tests with 1,338 assertions
+- [x] Reach 407 passing backend tests with 1,440 assertions
 - [x] Verify registration, login and token expiration
 - [x] Verify profile credential changes and token revocation
 - [x] Pass six automated Flutter tests

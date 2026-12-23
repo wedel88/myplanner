@@ -24,7 +24,7 @@ class DemoSeederTest extends TestCase
             'containers' => 42,
             'tasks' => 185,
             'subtasks' => 417,
-            'comments' => 31,
+            'comments' => 33,
             'attachments' => 0,
             'personal_access_tokens' => 0,
         ];
@@ -198,17 +198,29 @@ class DemoSeederTest extends TestCase
                 ->count()
         );
 
+        // Monatliche Serien benötigen entweder einen gültigen
+        // Kalendertag oder die ausdrückliche Monatsende-Regel.
         $this->assertSame(
             0,
             DB::table('tasks')
                 ->where('recurrence', 'monthly')
                 ->where(function ($query) {
                     $query
-                        ->whereNull('recurrence_day_of_month')
-                        ->orWhereNotBetween(
-                            'recurrence_day_of_month',
-                            [1, 31]
-                        );
+                        ->where(function ($fixedDay) {
+                            $fixedDay
+                                ->where('recurrence_last_day_of_month', false)
+                                ->where(function ($invalidDay) {
+                                    $invalidDay
+                                        ->whereNull('recurrence_day_of_month')
+                                        ->orWhere('recurrence_day_of_month', '<', 1)
+                                        ->orWhere('recurrence_day_of_month', '>', 31);
+                                });
+                        })
+                        ->orWhere(function ($lastDay) {
+                            $lastDay
+                                ->where('recurrence_last_day_of_month', true)
+                                ->whereNotNull('recurrence_day_of_month');
+                        });
                 })
                 ->count()
         );
@@ -274,7 +286,6 @@ class DemoSeederTest extends TestCase
             $this->assertSame('open', $task->status);
             $this->assertNull($task->assigned_user_id);
             $this->assertNull($task->planned_start_at);
-            $this->assertNull($task->planned_end_at);
             $this->assertNull($task->due_at);
             $this->assertSame('none', $task->recurrence);
         }

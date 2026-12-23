@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Comment;
 use App\Models\Container;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -108,9 +110,12 @@ class DemoInternshipSeeder extends Seeder
             return;
         }
 
+        // Erstellt die Zeitplanung in der fachlichen Zeitzone.
         $scheduledAt = $dueDays === null
             ? null
-            : now()->addDays($dueDays)->setTime(17, 0);
+            : now(config('planner.timezone'))
+                ->addDays($dueDays)
+                ->setTime(17, 0);
 
         $isRecurring = $recurrence !== 'none';
         $completed = $status === 'completed';
@@ -124,16 +129,15 @@ class DemoInternshipSeeder extends Seeder
             'position' => $position,
 
             'planned_start_at' => $isRecurring
-                ? $scheduledAt
-                : $scheduledAt?->copy()->subDays(3),
-
-            'planned_end_at' => $isRecurring
-                ? $scheduledAt
-                : $scheduledAt?->copy()->subDay(),
+                ? $scheduledAt?->copy()->utc()
+                : $scheduledAt?->copy()->subDays(3)->utc(),
 
             'due_at' => $isRecurring
                 ? null
-                : $scheduledAt,
+                : $scheduledAt?->copy()->utc(),
+            // Die Demo-Aufgaben verwenden konkrete Uhrzeiten.
+            'planned_start_has_time' => $scheduledAt !== null,
+            'due_has_time' => ! $isRecurring && $scheduledAt !== null,
 
             'recurrence' => $recurrence,
 
@@ -144,19 +148,49 @@ class DemoInternshipSeeder extends Seeder
             'recurrence_day_of_month' => $recurrence === 'monthly'
                 ? $scheduledAt?->day
                 : null,
+            // Wiederholungsserien laufen standardmäßig unbegrenzt.
+            'recurrence_ends_at' => null,
+            'recurrence_last_day_of_month' => false,
+
+            // Keine künstlichen Wiederholungen vor dem Demo-Aufbau.
+            'recurrence_processed_until' => $isRecurring
+                ? now(config('planner.timezone'))->toDateString()
+                : null,
         ]);
 
         if ($completed && $scheduledAt !== null) {
-            $task->created_at = $scheduledAt->copy()->subDays(7);
-            $task->updated_at = $scheduledAt->copy()->subDay();
+            $task->created_at = $scheduledAt->copy()->subDays(7)->utc();
+            $task->updated_at = $scheduledAt->copy()->subDay()->utc();
         }
 
         if ($status === 'closed_incomplete') {
-            $task->created_at = now()->subDays(14);
-            $task->updated_at = now()->subDays(2);
+            $task->created_at = now()->subDays(14)->utc();
+            $task->updated_at = now()->subDays(2)->utc();
+        }
+        // Demonstriert eine zeitlich begrenzte tägliche Serie.
+        if ($title === 'Praktikumsportale prüfen') {
+            $task->recurrence_ends_at = now(
+                config('planner.timezone')
+            )->addDays(30)->startOfDay();
         }
 
         $task->save();
+        // Dokumentiert den bewussten Abbruch als geschützten
+        // Historieneintrag mit dem ursprünglichen Änderungszeitpunkt.
+        if ($status === Task::STATUS_CANCELLED) {
+            $comment = new Comment;
+
+            $comment->user_id = $owner->id;
+            $comment->content = trim(
+                str_replace('Begründung:', '', $description)
+            );
+            $comment->type = Comment::TYPE_TASK_CANCELLED;
+
+            $comment->created_at = $task->updated_at;
+            $comment->updated_at = $task->updated_at;
+
+            $task->comments()->save($comment);
+        }
 
         foreach ($subtasks as $index => $subtaskTitle) {
             $subtask = $task->subtasks()->make([

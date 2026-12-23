@@ -659,9 +659,20 @@ class TaskAuthorizationTest extends TestCase
             'closed_incomplete',
             'open',
         ] as $status) {
-            $this->putJson("/api/tasks/{$this->memberTask->id}", [
+            $payload = [
                 'status' => $status,
-            ])->assertOk();
+            ];
+
+            // Ein bewusster Aufgabenabbruch erfordert eine Begründung.
+            if ($status === 'closed_incomplete') {
+                $payload['cancellation_reason'] =
+                    'Die Aufgabe wird nicht mehr benötigt.';
+            }
+
+            $this->putJson(
+                "/api/tasks/{$this->memberTask->id}",
+                $payload
+            )->assertOk();
 
             $this->assertDatabaseHas('tasks', [
                 'id' => $this->memberTask->id,

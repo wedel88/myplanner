@@ -286,3 +286,13 @@ Lizenzbedingungen verwendeter Drittanbieter-Abhängigkeiten müssen berücksicht
   müssen diese Regeln berücksichtigt werden.
 - Der Entwickler soll den Code eigenständig verstehen, überprüfen
   und später ohne KI-Unterstützung weiterentwickeln können.
+
+## Gestaltung neuer Benutzeroberflächen
+
+- Neue UI-Komponenten werden unmittelbar in einem modernen, Apple-inspirierten Design umgesetzt.
+- Die Gestaltung berücksichtigt responsive Layouts für Desktop, Tablet und Smartphone.
+- Bestehende Themes sowie Light- und Dark-Mode werden unterstützt.
+- Wiederverwendbare Komponenten werden gegenüber mehrfach implementierten Dialogen und Widgets bevorzugt.
+- Neue Oberflächen werden nicht bewusst provisorisch gestaltet, um sie erst in einer späteren Designphase zu modernisieren.
+- Die bestehende Oberfläche wird schrittweise bei fachlichen Änderungen modernisiert.
+- Die Kompatibilität mit Flutter Web, Android und perspektivisch iOS bleibt erhalten.

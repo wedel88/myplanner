@@ -31,6 +31,9 @@ return new class extends Migration
             $table->boolean('is_template')->default(false);
 
             $table->timestamps();
+            // Zeitpunkt des bewussten Projektabschlusses.
+            // NULL bedeutet, dass das Projekt nicht abgeschlossen ist.
+            $table->timestamp('completed_at')->nullable();
         });
     }
 

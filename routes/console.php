@@ -2,10 +2,18 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-// prüft täglich ob neue recurring tasks erstellt sollten
+// Prüft regelmäßig, ob Wiederholungsinstanzen fehlen.
+// Funktioniert auch nach einem Neustart des Servers.
 Schedule::command('tasks:generate-recurring')
-    ->dailyAt('00:01');
-// abgelaufene Token entfernung aus der Datenbank
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// Prüft regelmäßig geplante Starts und überschrittene Deadlines.
+Schedule::command('tasks:update-statuses')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// Entfernt abgelaufene Authentifizierungstokens.
 Schedule::command('sanctum:prune-expired --hours=24')
     ->dailyAt('03:00')
     ->withoutOverlapping();

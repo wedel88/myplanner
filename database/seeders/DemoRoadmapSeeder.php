@@ -115,9 +115,22 @@ class DemoRoadmapSeeder extends Seeder
             'is_ready' => $completed,
             'assigned_user_id' => $owner->id,
             'position' => $position,
-            'planned_start_at' => $dueAt->copy()->subDays(7),
-            'planned_end_at' => $dueAt->copy()->subDays(2),
-            'due_at' => $dueAt,
+            // Roadmap-Aufgaben werden auf Kalendertage geplant.
+            'planned_start_at' => $dueAt->copy()
+                ->setTimezone(config('planner.timezone'))
+                ->subDays(7)
+                ->startOfDay()
+                ->utc(),
+
+            'planned_start_has_time' => false,
+
+            'due_at' => $dueAt->copy()
+                ->setTimezone(config('planner.timezone'))
+                ->endOfDay()
+                ->utc(),
+
+            'due_has_time' => false,
+
             'recurrence' => 'none',
         ]);
 

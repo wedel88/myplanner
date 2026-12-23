@@ -7,13 +7,22 @@ use App\Models\Container;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\TaskLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TaskController extends Controller
 {
+    /**
+     * Stellt die zentrale Aufgaben- und Zeitlogik bereit.
+     */
+    public function __construct(
+        private readonly TaskLifecycleService $lifecycle
+    ) {}
+
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Task::class);
@@ -52,11 +61,21 @@ class TaskController extends Controller
                 : 'required|integer|exists:containers,id',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'status' => 'nullable|in:open,in_progress,completed,closed_incomplete',
+            'status' => [
+                'nullable',
+                Rule::in(Task::MANUAL_STATUSES),
+            ],
             'is_ready' => 'sometimes|boolean',
             'planned_start_at' => 'nullable|date',
-            'planned_end_at' => 'nullable|date',
+            'planned_start_has_time' => 'sometimes|boolean',
             'due_at' => 'nullable|date',
+            'due_has_time' => 'sometimes|boolean',
+            'recurrence' => 'sometimes|string|in:none,daily,weekly,monthly',
+            'recurrence_day_of_week' => 'nullable|integer|between:1,7',
+            'recurrence_day_of_month' => 'nullable|integer|between:1,31',
+            'recurrence_ends_at' => 'nullable|date_format:Y-m-d',
+            'recurrence_last_day_of_month' => 'sometimes|boolean',
+            'cancellation_reason' => 'nullable|string|max:5000',
             'assigned_user_id' => 'nullable|integer|exists:users,id',
         ]);
 
@@ -114,14 +133,46 @@ class TaskController extends Controller
                 );
             }
 
+            // Prüft den effektiven Status einschließlich
+            // eines erzwungenen Status der Kanban-Spalte.
+            $reason = $validated['cancellation_reason'] ?? null;
+
+            $this->lifecycle->validateCancellation(
+                null,
+                $status,
+                $reason
+            );
+
+            unset($validated['cancellation_reason']);
+
             $validated['status'] = $status;
             $validated['is_ready'] = $validated['is_ready'] ?? false;
 
-            if (! isset($validated['due_at']) && $project->due_at) {
-                $validated['due_at'] = $project->due_at;
+            // Normalisiert ausdrücklich eingegebene Zeitwerte.
+            $validated = $this->lifecycle->normalizeSchedule($validated);
+
+            $task = $container->tasks()->make($validated);
+            // Prüft die vollständige Zeit- und Wiederholungsplanung.
+            $this->lifecycle->validateSchedule($task);
+
+            // Automatische Statuswerte nur in aktiven Projekten.
+            if (
+                ! $project->is_archived
+                && ! $project->is_template
+                && $project->completed_at === null
+            ) {
+                $task->status = $this->lifecycle->resolveStatus($task);
             }
 
-            $task = $container->tasks()->create($validated);
+            $task->save();
+
+            // Status und Abbruchhistorie gemeinsam speichern.
+            $this->lifecycle->recordCancellation(
+                $task,
+                $user,
+                null,
+                $reason
+            );
 
             return response()->json([
                 'message' => 'Aufgabe erfolgreich erstellt!',
@@ -148,15 +199,23 @@ class TaskController extends Controller
             'container_id' => 'sometimes|required|integer|exists:containers,id',
             'title' => 'sometimes|required|string|max:255',
             'description' => 'nullable|string',
-            'status' => 'sometimes|required|in:open,in_progress,completed,closed_incomplete',
+            'status' => [
+                'sometimes',
+                'required',
+                Rule::in(Task::MANUAL_STATUSES),
+            ],
             'is_ready' => 'sometimes|boolean',
             'planned_start_at' => 'nullable|date',
-            'planned_end_at' => 'nullable|date',
+            'planned_start_has_time' => 'sometimes|boolean',
             'due_at' => 'nullable|date',
-            'assigned_user_id' => 'nullable|integer|exists:users,id',
+            'due_has_time' => 'sometimes|boolean',
             'recurrence' => 'sometimes|string|in:none,daily,weekly,monthly',
             'recurrence_day_of_week' => 'nullable|integer|between:1,7',
             'recurrence_day_of_month' => 'nullable|integer|between:1,31',
+            'recurrence_ends_at' => 'nullable|date_format:Y-m-d',
+            'recurrence_last_day_of_month' => 'sometimes|boolean',
+            'cancellation_reason' => 'nullable|string|max:5000',
+            'assigned_user_id' => 'nullable|integer|exists:users,id',
         ]);
 
         return DB::transaction(function () use ($request, $task, $validated) {
@@ -227,7 +286,48 @@ class TaskController extends Controller
                 Gate::authorize('changeStatus', $task);
             }
 
-            $task->update($validated);
+            $previousStatus = $task->status;
+            $newStatus = $validated['status'] ?? $previousStatus;
+            $reason = $validated['cancellation_reason'] ?? null;
+
+            // Prüft den Abbruch erst nach der Berechtigungsprüfung
+            // und berücksichtigt erzwungene Spaltenstatus.
+            $this->lifecycle->validateCancellation(
+                $previousStatus,
+                $newStatus,
+                $reason
+            );
+
+            unset($validated['cancellation_reason']);
+
+            $validated = $this->lifecycle->normalizeSchedule(
+                $validated,
+                $task
+            );
+
+            $task->fill($validated);
+            // Berücksichtigt neue und bereits gespeicherte Datumswerte.
+            $this->lifecycle->validateSchedule($task);
+            $this->lifecycle->synchronizeRecurrenceProgress($task);
+
+            // Berechnet den zeitabhängigen Status anhand
+            // der aktualisierten Zeitplanung.
+            if (
+                ! $project->is_archived
+                && ! $project->is_template
+                && $project->completed_at === null
+            ) {
+                $task->status = $this->lifecycle->resolveStatus($task);
+            }
+
+            $task->save();
+
+            $this->lifecycle->recordCancellation(
+                $task,
+                $user,
+                $previousStatus,
+                $reason
+            );
 
             return response()->json([
                 'message' => 'Aufgabe aktualisiert',
@@ -247,6 +347,10 @@ class TaskController extends Controller
         ], 200);
     }
 
+    /**
+     * Verschiebt eine Aufgabe innerhalb ihres Projekts
+     * und berücksichtigt Status- und Abbruchregeln.
+     */
     public function move(Request $request, Task $task)
     {
         Gate::authorize('move', $task);
@@ -254,9 +358,12 @@ class TaskController extends Controller
         $validated = $request->validate([
             'container_id' => 'required|integer|exists:containers,id',
             'position' => 'nullable|integer',
+            'cancellation_reason' => 'nullable|string|max:5000',
         ]);
 
-        return DB::transaction(function () use ($task, $validated) {
+        return DB::transaction(function () use ($request, $task, $validated) {
+            // Verhindert konkurrierende Statusänderungen
+            // während des Verschiebens.
             $task = Task::query()
                 ->lockForUpdate()
                 ->findOrFail($task->id);
@@ -268,23 +375,56 @@ class TaskController extends Controller
                 (int) $validated['container_id']
             );
 
-            $newStatus = $targetContainer->force_status
-                ?? $task->status;
+            $previousStatus = $task->status;
 
-            if ($newStatus !== $task->status) {
+            $newStatus = $targetContainer->force_status
+                ?? $previousStatus;
+
+            // Auch erzwungene Spaltenstatus dürfen
+            // die Statusberechtigung nicht umgehen.
+            if ($newStatus !== $previousStatus) {
                 Gate::authorize('changeStatus', $task);
             }
 
-            $task->update([
+            $reason = $validated['cancellation_reason'] ?? null;
+
+            $this->lifecycle->validateCancellation(
+                $previousStatus,
+                $newStatus,
+                $reason
+            );
+
+            $task->fill([
                 'container_id' => $targetContainer->id,
                 'position' => $validated['position'] ?? 0,
                 'status' => $newStatus,
                 'is_ready' => false,
             ]);
 
+            $project = $targetContainer->project;
+
+            if (
+                ! $project->is_archived
+                && ! $project->is_template
+                && $project->completed_at === null
+            ) {
+                $task->status = $this->lifecycle->resolveStatus($task);
+            }
+
+            $task->save();
+
+            // Ein fehlgeschlagener Historieneintrag führt
+            // zum Rollback der gesamten Verschiebung.
+            $this->lifecycle->recordCancellation(
+                $task,
+                $request->user(),
+                $previousStatus,
+                $reason
+            );
+
             return response()->json([
                 'message' => 'Task verschoben',
-                'new_status' => $newStatus,
+                'new_status' => $task->status,
                 'is_ready' => false,
             ]);
         });

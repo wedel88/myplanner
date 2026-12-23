@@ -108,9 +108,12 @@ class DemoLearningSeeder extends Seeder
             return;
         }
 
+        // Erstellt die Zeitplanung in der fachlichen Zeitzone.
         $scheduledAt = $dueDays === null
             ? null
-            : now()->addDays($dueDays)->setTime(17, 0);
+            : now(config('planner.timezone'))
+                ->addDays($dueDays)
+                ->setTime(17, 0);
 
         $isRecurring = $recurrence !== 'none';
         $completed = $status === 'completed';
@@ -125,15 +128,14 @@ class DemoLearningSeeder extends Seeder
 
             'planned_start_at' => $isRecurring
                 ? $scheduledAt
-                : $scheduledAt?->copy()->subDays(7),
-
-            'planned_end_at' => $isRecurring
-                ? $scheduledAt
-                : $scheduledAt?->copy()->subDays(2),
+                : $scheduledAt?->copy()->subDays(7)->utc(),
 
             'due_at' => $isRecurring
                 ? null
-                : $scheduledAt,
+                : $scheduledAt?->copy()->utc(),
+            // Die Demo-Aufgaben verwenden konkrete Uhrzeiten.
+            'planned_start_has_time' => $scheduledAt !== null,
+            'due_has_time' => ! $isRecurring && $scheduledAt !== null,
 
             'recurrence' => $recurrence,
 
@@ -144,13 +146,34 @@ class DemoLearningSeeder extends Seeder
             'recurrence_day_of_month' => $recurrence === 'monthly'
                 ? $scheduledAt?->day
                 : null,
+            // Wiederholungsserien laufen standardmäßig unbegrenzt.
+            'recurrence_ends_at' => null,
+            'recurrence_last_day_of_month' => false,
+
+            // Keine künstlichen Wiederholungen vor dem Demo-Aufbau.
+            'recurrence_processed_until' => $isRecurring
+                ? now(config('planner.timezone'))->toDateString()
+                : null,
         ]);
 
         if ($completed && $scheduledAt !== null) {
-            $task->created_at = $scheduledAt->copy()->subDays(10);
-            $task->updated_at = $scheduledAt->copy()->subDay();
+            $task->created_at = $scheduledAt->copy()->subDays(10)->utc();
+            $task->updated_at = $scheduledAt->copy()->subDay()->utc();
         }
 
+        // Demonstriert eine Wiederholung am tatsächlichen Monatsende,
+        // unabhängig von der Anzahl der Tage des jeweiligen Monats.
+        if ($title === 'Monatliche Wissenskontrolle durchführen') {
+            $monthEnd = now(config('planner.timezone'))
+                ->endOfMonth()
+                ->setTime(17, 0);
+
+            $task->planned_start_at = $monthEnd->copy()->utc();
+            $task->planned_start_has_time = true;
+
+            $task->recurrence_day_of_month = null;
+            $task->recurrence_last_day_of_month = true;
+        }
         $task->save();
 
         foreach ($subtasks as $index => $subtaskTitle) {

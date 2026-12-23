@@ -35,37 +35,56 @@ class DashboardController extends Controller
             'total' => $tasks->count(),
 
             'completed' => $tasks
-                ->where('status', 'completed')
+                ->where('status', Task::STATUS_COMPLETED)
                 ->count(),
 
-            'pending' => $tasks
-                ->where('status', '!=', 'completed')
+            // Offene Aufgaben einschließlich laufender
+            // und überfälliger Aufgaben.
+            'pending' => $tasks->whereIn('status', [
+                Task::STATUS_OPEN,
+                Task::STATUS_IN_PROGRESS,
+                Task::STATUS_OVERDUE,
+            ])->count(),
+
+            'open' => $tasks
+                ->where('status', Task::STATUS_OPEN)
                 ->count(),
 
-            'overdue' => $tasks->filter(function ($task) use ($now) {
-                return $task->status !== 'completed'
-                    && $task->due_at
-                    && Carbon::parse($task->due_at)->lt($now);
-            })->count(),
+            'in_progress' => $tasks
+                ->where('status', Task::STATUS_IN_PROGRESS)
+                ->count(),
+
+            // Verwendet den gespeicherten Lifecycle-Status
+            // statt einer erneuten Deadline-Berechnung.
+            'overdue' => $tasks
+                ->where('status', Task::STATUS_OVERDUE)
+                ->count(),
+
+            // Bewusst abgebrochene Aufgaben separat auswerten.
+            'cancelled' => $tasks
+                ->where('status', Task::STATUS_CANCELLED)
+                ->count(),
 
             'completed_today' => $tasks->filter(function ($task) use ($now) {
-                return $task->status === 'completed'
+                return $task->status === Task::STATUS_COMPLETED
                     && $task->updated_at
-                    && Carbon::parse($task->updated_at)->isSameDay($now);
+                    && $task->updated_at->lte($now)
+                    && $task->updated_at->isSameDay($now);
             })->count(),
 
             'completed_week' => $tasks->filter(function ($task) use ($now) {
-                return $task->status === 'completed'
+                return $task->status === Task::STATUS_COMPLETED
                     && $task->updated_at
-                    && Carbon::parse($task->updated_at)
+                    && $task->updated_at
                         ->gte($now->copy()->subDays(6)->startOfDay())
-                    && Carbon::parse($task->updated_at)->lte($now);
+                    && $task->updated_at->lte($now);
             })->count(),
 
             'completed_month' => $tasks->filter(function ($task) use ($now) {
-                return $task->status === 'completed'
+                return $task->status === Task::STATUS_COMPLETED
                     && $task->updated_at
-                    && Carbon::parse($task->updated_at)->isSameMonth($now);
+                    && $task->updated_at->lte($now)
+                    && $task->updated_at->isSameMonth($now);
             })->count(),
         ];
 
@@ -116,7 +135,7 @@ class DashboardController extends Controller
             : $start->copy()->addDays($periods);
 
         $timestamps = Task::accessibleBy($user)
-            ->where('status', 'completed')
+            ->where('status', Task::STATUS_COMPLETED)
             ->where('updated_at', '>=', $start)
             ->where('updated_at', '<', $end)
             ->where('updated_at', '<=', $now)

@@ -9,11 +9,19 @@ use App\Models\User;
 
 class CommentPolicy
 {
+    /**
+     * Erlaubt den Zugriff auf die Kommentarfunktion.
+     * Die konkrete Ressourcenprüfung erfolgt separat.
+     */
     public function viewAny(User $user): bool
     {
         return true;
     }
 
+    /**
+     * Kommentare sind nur innerhalb zugänglicher
+     * Projekte und Aufgaben sichtbar.
+     */
     public function view(User $user, Comment $comment): bool
     {
         if (
@@ -31,20 +39,38 @@ class CommentPolicy
             && $user->can('view', $commentable);
     }
 
-    public function create(User $user, Project|Task $commentable): bool
-    {
+    /**
+     * Erlaubt Kommentare innerhalb zugänglicher Ressourcen.
+     */
+    public function create(
+        User $user,
+        Project|Task $commentable
+    ): bool {
         return $user->can('view', $commentable);
     }
 
-    public function update(User $user, Comment $comment): bool
-    {
-        return $comment->user_id !== null
+    /**
+     * Nur eigene normale Kommentare dürfen bearbeitet werden.
+     * Geschützte Historieneinträge bleiben unverändert.
+     */
+    public function update(
+        User $user,
+        Comment $comment
+    ): bool {
+        return ! $comment->isProtected()
+            && $comment->user_id !== null
             && (int) $comment->user_id === (int) $user->id
             && $this->view($user, $comment);
     }
 
-    public function delete(User $user, Comment $comment): bool
-    {
+    /**
+     * Für das Löschen gelten dieselben Schutzregeln
+     * wie für die Bearbeitung.
+     */
+    public function delete(
+        User $user,
+        Comment $comment
+    ): bool {
         return $this->update($user, $comment);
     }
 }

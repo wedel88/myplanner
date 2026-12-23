@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Task;
-use App\Observers\TaskObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,8 +19,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Task::observe(TaskObserver::class);
-
         // Anmeldeversuche sowohl pro IP-Adresse als auch
         // pro Kombination aus Benutzerkonto und IP-Adresse begrenzen.
         RateLimiter::for('login', function (Request $request) {

@@ -21,6 +21,10 @@ class Project extends Model
         'due_at',
     ];
 
+    protected $casts = [
+        'completed_at' => 'datetime',
+    ];
+
     // Der Besitzer (Ersteller) des Projekts
     public function owner()
     {

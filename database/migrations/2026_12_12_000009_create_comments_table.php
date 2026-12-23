@@ -17,6 +17,9 @@ return new class extends Migration
             // Optional: Wer hat kommentiert? (Für später, wenn Login da ist)
             $table->foreignId('user_id')->nullable()->constrained()->onDelete('cascade');
             $table->timestamps();
+            // Unterscheidet normale Kommentare von geschützten
+            // Einträgen zur Dokumentation eines Aufgabenabbruchs.
+            $table->string('type', 32)->default('message');
         });
     }
 

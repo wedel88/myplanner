@@ -197,9 +197,12 @@ class DemoCompanySeeder extends Seeder
             return;
         }
 
+        // Erstellt die Zeitplanung in der fachlichen Zeitzone.
         $scheduledAt = $dueDays === null
             ? null
-            : now()->addDays($dueDays)->setTime(17, 0);
+            : now(config('planner.timezone'))
+                ->addDays($dueDays)
+                ->setTime(17, 0);
 
         $isRecurring = $recurrence !== 'none';
 
@@ -218,14 +221,13 @@ class DemoCompanySeeder extends Seeder
             'position' => $position,
 
             'planned_start_at' => $isRecurring
-                ? $scheduledAt
-                : $scheduledAt?->copy()->subDays(3),
+                ? $scheduledAt?->copy()->utc()
+                : $scheduledAt?->copy()->subDays(3)->utc(),
 
-            'planned_end_at' => $isRecurring
-                ? $scheduledAt
-                : $scheduledAt?->copy()->subDay(),
-
-            'due_at' => $dueAt,
+            'due_at' => $dueAt?->copy()->utc(),
+            // Die Demo-Aufgaben verwenden konkrete Uhrzeiten.
+            'planned_start_has_time' => $scheduledAt !== null,
+            'due_has_time' => ! $isRecurring && $scheduledAt !== null,
 
             'recurrence' => $recurrence,
 
@@ -236,11 +238,19 @@ class DemoCompanySeeder extends Seeder
             'recurrence_day_of_month' => $recurrence === 'monthly'
                 ? $scheduledAt?->day
                 : null,
+            // Wiederholungsserien laufen standardmäßig unbegrenzt.
+            'recurrence_ends_at' => null,
+            'recurrence_last_day_of_month' => false,
+
+            // Keine künstlichen Wiederholungen vor dem Demo-Aufbau.
+            'recurrence_processed_until' => $isRecurring
+                ? now(config('planner.timezone'))->toDateString()
+                : null,
         ]);
 
         if ($status === 'completed') {
-            $task->created_at = now()->subDays(30);
-            $task->updated_at = $dueAt ?? now()->subDays(5);
+            $task->created_at = now()->subDays(30)->utc();
+            $task->updated_at = $dueAt ?? now()->subDays(5)->utc();
             $task->save(['timestamps' => false]);
         }
 
